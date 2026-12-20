@@ -1,0 +1,1769 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MainShot — Main image checker &amp; fixer</title>
+<meta name="description" content="Check a product photo against Amazon, Etsy and Shopify main-image rules in seconds, then fix it to pure white at 85% fill. 100% on-device: no upload, no account.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1220'/%3E%3Crect x='12' y='12' width='40' height='40' rx='9' fill='%23fff'/%3E%3Ccircle cx='32' cy='30' r='10' fill='%232563eb'/%3E%3Ccircle cx='49' cy='49' r='11' fill='%2310b981'/%3E%3Cpath d='M44 49l4 4 7-8' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f3f6fb; --bg2:#e9eef7; --card:#ffffff; --ink:#0f172a; --muted:#5b6779; --line:#dfe6f0;
+  --accent:#2563eb; --accent-2:#1d4ed8; --accent-soft:#e8efff; --on-accent:#ffffff;
+  --pass:#0e9f6e; --pass-bg:#e3f6ee; --warn:#b45309; --warn-bg:#fdf1cf; --fail:#dc2626; --fail-bg:#fee2e2;
+  --info:#475569; --info-bg:#edf1f7;
+  --radius:18px; --radius-sm:12px;
+  --shadow:0 12px 34px rgba(15,23,42,.08), 0 2px 6px rgba(15,23,42,.04);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+}
+html[data-theme="dark"]{
+  --bg:#090e1a; --bg2:#0d1425; --card:#111a2e; --ink:#e9effc; --muted:#94a3b8; --line:#1f2c47;
+  --accent:#5b8cff; --accent-2:#7aa2ff; --accent-soft:#17264a; --on-accent:#08101f;
+  --pass:#34d399; --pass-bg:#0c2b22; --warn:#fbbf24; --warn-bg:#30240a; --fail:#f87171; --fail-bg:#381416;
+  --info:#a3b1c7; --info-bg:#1a2539;
+  --shadow:0 12px 34px rgba(0,0,0,.42), 0 2px 6px rgba(0,0,0,.3);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 500px at 50% -180px, var(--accent-soft), transparent 70%), var(--bg);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  font-size:15.5px; line-height:1.55; -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+.wrap{max-width:1120px;margin:0 auto;padding:0 20px 48px}
+a{color:var(--accent)}
+button{font:inherit;color:inherit}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 8px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.01em}
+.brand svg{width:32px;height:32px;border-radius:9px;display:block}
+.brand .ver{font-size:11px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:2px}
+.top-tools{display:flex;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;cursor:pointer;transition:border-color .15s, transform .05s}
+.chip:hover{border-color:var(--accent)}
+.chip:active{transform:scale(.97)}
+
+/* hero */
+.hero{text-align:center;padding:26px 8px 22px}
+.hero h1{font-size:clamp(27px,4.2vw,40px);line-height:1.15;letter-spacing:-.025em;margin:0 0 12px;font-weight:800}
+.hero p{max-width:720px;margin:0 auto 16px;color:var(--muted);font-size:16px}
+.badge{display:inline-flex;align-items:center;gap:8px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.badge .dot{width:8px;height:8px;border-radius:50%;background:var(--pass);box-shadow:0 0 0 3px color-mix(in srgb, var(--pass) 22%, transparent)}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px}
+.card h2,.card h3{margin:0 0 8px;letter-spacing:-.01em}
+.card h3{font-size:17px}
+
+/* controls */
+.controls{display:grid;grid-template-columns:1fr;gap:16px;margin-bottom:18px}
+.ctrl-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between}
+.field-label{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.seg{display:inline-flex;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px}
+.seg button{border:0;background:transparent;padding:8px 16px;border-radius:9px;font-weight:700;font-size:14px;cursor:pointer;color:var(--muted);transition:background .15s,color .15s}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 2px 8px rgba(15,23,42,.12)}
+html[data-theme="dark"] .seg button.on{background:var(--accent);color:var(--on-accent)}
+.hint{color:var(--muted);font-size:13px;margin:0}
+#presetDesc{margin-top:8px;font-family:var(--mono);font-size:12.5px;color:var(--muted)}
+
+.drop{
+  border:2px dashed color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius:var(--radius);background:linear-gradient(180deg, var(--bg2), var(--card));
+  padding:30px 20px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;cursor:pointer;
+  transition:border-color .15s, background .15s;
+}
+.drop:hover,.drop.drag{border-color:var(--accent);background:var(--accent-soft)}
+.drop .up{width:46px;height:46px;border-radius:14px;background:var(--accent-soft);display:grid;place-items:center;color:var(--accent)}
+.drop .up svg{width:24px;height:24px}
+.drop-title{font-weight:700;font-size:16px}
+.drop-actions{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:4px}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:11px;padding:10px 18px;font-weight:700;font-size:14.5px;cursor:pointer;border:1px solid transparent;text-decoration:none;transition:transform .05s, filter .15s, border-color .15s;white-space:nowrap}
+.btn:active{transform:scale(.98)}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.primary{background:var(--accent);color:var(--on-accent);box-shadow:0 8px 20px color-mix(in srgb, var(--accent) 35%, transparent)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.ghost{background:var(--card);border-color:var(--line);color:var(--ink)}
+.btn.ghost:hover{border-color:var(--accent)}
+.btn.small{padding:8px 13px;font-size:13px;border-radius:10px}
+
+/* workspace */
+.workspace{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1fr);gap:18px;align-items:start}
+.col{display:flex;flex-direction:column;gap:18px;min-width:0}
+.hidden{display:none !important}
+
+.preview-card{padding:16px}
+.card-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+.fname{font-weight:700;font-size:14.5px;word-break:break-all}
+.fmeta{font-family:var(--mono);font-size:12px;color:var(--muted)}
+.canvas-wrap{
+  border-radius:14px;border:1px solid var(--line);overflow:hidden;
+  background:repeating-conic-gradient(#e4e9f1 0% 25%, #ffffff 0% 50%) 50% / 20px 20px;
+  display:flex;align-items:center;justify-content:center;min-height:220px;max-height:560px;
+}
+html[data-theme="dark"] .canvas-wrap{background:repeating-conic-gradient(#1a2438 0% 25%, #111a2e 0% 50%) 50% / 20px 20px}
+.canvas-wrap canvas{display:block;max-width:100%;max-height:560px;width:auto;height:auto}
+.preview-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
+.chk-label{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;cursor:pointer;user-select:none}
+.chk-label input{accent-color:var(--accent);width:16px;height:16px}
+
+/* verdict */
+.verdict-head{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.pill{display:inline-flex;align-items:center;justify-content:center;min-width:76px;padding:7px 12px;border-radius:999px;font-weight:800;font-size:12.5px;letter-spacing:.08em}
+.pill.pass{background:var(--pass-bg);color:var(--pass)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.fail{background:var(--fail-bg);color:var(--fail)}
+.status-title{font-weight:800;font-size:18px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13.5px}
+.status-line{font-size:12.5px;color:var(--muted);font-family:var(--mono);margin:2px 0 12px}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.chk{display:flex;gap:11px;padding:11px 12px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg2)}
+html[data-theme="dark"] .chk{background:#0d1628}
+.chk .ic{flex:0 0 26px;height:26px;border-radius:8px;display:grid;place-items:center;font-weight:800;font-size:13px}
+.chk.pass .ic{background:var(--pass-bg);color:var(--pass)}
+.chk.warn .ic{background:var(--warn-bg);color:var(--warn)}
+.chk.fail .ic{background:var(--fail-bg);color:var(--fail)}
+.chk.info .ic{background:var(--info-bg);color:var(--info)}
+.chk-body{min-width:0;flex:1}
+.chk-top{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}
+.chk-top b{font-size:14px}
+.chk-top .val{font-family:var(--mono);font-size:12.5px;font-weight:700;padding:1px 7px;border-radius:6px;background:var(--card);border:1px solid var(--line)}
+.chk-top .tgt{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.chk-msg{font-size:13px;color:var(--muted);margin-top:3px}
+.actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+
+/* fix */
+.fix-card{margin-top:0}
+.notice{background:var(--warn-bg);color:var(--warn);border-radius:var(--radius-sm);padding:12px 14px;font-size:13.5px;font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:12px 0 4px}
+.ctl{display:flex;flex-direction:column;gap:6px}
+.ctl label{font-size:12.5px;font-weight:700;color:var(--muted)}
+.ctl .row{display:flex;align-items:center;gap:10px}
+.ctl input[type=range]{flex:1;accent-color:var(--accent)}
+.ctl .num{font-family:var(--mono);font-size:12.5px;font-weight:700;min-width:46px;text-align:right}
+.ctl select{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 10px;font:inherit;font-size:13.5px;font-weight:600;color:var(--ink)}
+.fix-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.fix-result{margin-top:16px;border-top:1px dashed var(--line);padding-top:16px}
+.fix-result .verdict-head{margin-bottom:6px}
+.diff-table{width:100%;border-collapse:collapse;margin:10px 0 12px;font-size:13px}
+.diff-table th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:4px 6px;border-bottom:1px solid var(--line)}
+.diff-table td{padding:6px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12.5px}
+.diff-table td:first-child{font-family:inherit;font-weight:600;font-size:13px;color:var(--muted)}
+.diff-table .arrow{color:var(--muted)}
+.after-wrap{display:flex;justify-content:center;border-radius:14px;border:1px solid var(--line);overflow:hidden;background:#ffffff;margin-bottom:12px}
+.after-wrap canvas{display:block;max-width:100%;max-height:300px;width:auto;height:auto}
+
+/* footer */
+footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;flex-direction:column;gap:6px}
+footer .foot-brand{font-weight:700;color:var(--ink)}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:13.5px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;z-index:50;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:920px){
+  .workspace{grid-template-columns:1fr}
+  .canvas-wrap{max-height:420px}
+  .canvas-wrap canvas{max-height:420px}
+}
+@media (max-width:560px){
+  .wrap{padding:0 12px 36px}
+  .card{padding:16px}
+  .grid2{grid-template-columns:1fr}
+  .controls{padding:16px}
+  .drop{padding:22px 12px}
+  .hero{padding:16px 2px 16px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#0b1220"/><rect x="12" y="12" width="40" height="40" rx="9" fill="#fff"/><circle cx="32" cy="30" r="10" fill="#2563eb"/><circle cx="49" cy="49" r="11" fill="#10b981"/><path d="M44 49l4 4 7-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span>MainShot</span><span class="ver">v1.0 · free</span>
+    </div>
+    <div class="top-tools">
+      <button type="button" class="chip" id="langBtn" aria-label="Language">한국어</button>
+      <button type="button" class="chip" id="themeBtn" aria-label="Theme">◐</button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1 data-i18n="ui.h1">Is your main image shelf-ready?</h1>
+    <p data-i18n="ui.sub">Drop a product photo and check it against Amazon, Etsy and Shopify main-image rules in seconds — then fix it to pure white at 85% fill in one click. Nothing leaves your device.</p>
+    <span class="badge"><span class="dot"></span><span data-i18n="ui.privacy.badge">100% on-device · no upload · no account</span></span>
+  </section>
+
+  <section class="card controls">
+    <div class="ctrl-row">
+      <div>
+        <div class="field-label" data-i18n="ui.preset.label">Check against</div>
+        <div class="seg" id="presetSeg" role="tablist">
+          <button type="button" data-preset="amazon" class="on" role="tab">Amazon</button>
+          <button type="button" data-preset="etsy" role="tab">Etsy</button>
+          <button type="button" data-preset="shopify" role="tab">Shopify</button>
+        </div>
+        <div id="presetDesc"></div>
+      </div>
+    </div>
+
+    <div class="drop" id="drop" tabindex="0" role="button">
+      <div class="up" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
+      <div class="drop-title" data-i18n="ui.drop.title">Drop a product photo here</div>
+      <div class="hint" data-i18n="ui.drop.hint">or click to choose · paste with Ctrl+V · JPG, PNG, WebP, GIF</div>
+      <div class="drop-actions">
+        <button type="button" class="btn primary small" id="chooseBtn" data-i18n="ui.drop.choose">Choose image</button>
+        <button type="button" class="btn ghost small" id="sampleBtn" data-i18n="ui.drop.sample">Try a sample photo</button>
+      </div>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+    </div>
+  </section>
+
+  <section id="workspace" class="workspace hidden">
+    <div class="col">
+      <div class="card preview-card">
+        <div class="card-head">
+          <span class="fname" id="fileName"></span>
+          <span class="fmeta" id="fileMeta"></span>
+          <button type="button" class="btn ghost small" id="changeBtn" style="margin-left:auto" data-i18n="ui.change">Change image</button>
+        </div>
+        <div class="canvas-wrap"><canvas id="previewCanvas"></canvas></div>
+        <div class="preview-foot">
+          <label class="chk-label"><input type="checkbox" id="overlayChk" checked><span data-i18n="ui.preview.overlay">Show measuring overlay</span></label>
+          <span class="hint" data-i18n="ui.preview.overlay.note">Blue = product box · magenta = border ring</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="card">
+        <div class="verdict-head">
+          <span class="pill" id="statusPill">…</span>
+          <div>
+            <div class="status-title" id="statusTitle"></div>
+            <div class="sub" id="statusSub"></div>
+          </div>
+        </div>
+        <div class="status-line" id="statusLine"></div>
+        <ul class="checks" id="checks" aria-live="polite"></ul>
+        <div class="actions">
+          <button type="button" class="btn ghost small" id="copyBtn" data-i18n="ui.copyReport">Copy report</button>
+          <button type="button" class="btn ghost small" id="resetBtn" data-i18n="ui.reset">Start over</button>
+        </div>
+      </div>
+
+      <div class="card" id="fixCard">
+        <h3 data-i18n="fix.title">One-click fix</h3>
+        <p class="hint" data-i18n="fix.desc">Whitens the light background connected to the edges to pure white, trims to the product and centres it at your fill percentage on a clean square canvas. Nothing is uploaded.</p>
+        <div id="fixBlocked" class="notice hidden" data-i18n="fix.notFixable"></div>
+        <div id="fixControls">
+          <div class="grid2">
+            <div class="ctl">
+              <label for="wpRange" data-i18n="fix.whitePoint">White point</label>
+              <div class="row"><input type="range" id="wpRange" min="225" max="255" step="1" value="250"><span class="num" id="wpVal">250</span></div>
+            </div>
+            <div class="ctl">
+              <label for="sizeSel" data-i18n="fix.size">Output size</label>
+              <select id="sizeSel">
+                <option value="1600">1600 × 1600</option>
+                <option value="2000" selected>2000 × 2000</option>
+                <option value="2048">2048 × 2048</option>
+                <option value="2400">2400 × 2400</option>
+              </select>
+            </div>
+            <div class="ctl">
+              <label for="fillRange" data-i18n="fix.fill">Fill</label>
+              <div class="row"><input type="range" id="fillRange" min="80" max="90" step="1" value="85"><span class="num" id="fillVal">85%</span></div>
+            </div>
+            <div class="ctl">
+              <label for="formatSel" data-i18n="fix.format">Format</label>
+              <select id="formatSel">
+                <option value="jpeg" selected>JPEG</option>
+                <option value="png">PNG</option>
+              </select>
+            </div>
+          </div>
+          <p class="hint" data-i18n="fix.whitePoint.hint">Pixels at or above this brightness that connect to the border become pure white. Lower it if the backdrop is grey; raise it to 254–255 to protect very light products.</p>
+          <div class="fix-actions">
+            <button type="button" class="btn primary" id="fixBtn" data-i18n="fix.run">Fix &amp; re-check</button>
+          </div>
+        </div>
+        <div id="fixResult" class="fix-result hidden"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="foot-brand">MainShot v1.0 · <span data-i18n="ui.footer.privacy">Your images are processed in this browser tab. Nothing is uploaded, stored or tracked.</span></div>
+    <div data-i18n="ui.footer.disclaimer">MainShot is an independent tool, not affiliated with Amazon, Etsy or Shopify. Marketplace rules change — the final decision is the marketplace’s. Rules checked December 2026.</div>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+/*!
+ * MainShot core engine v1.0.0
+ * Shared by the web tool (web/index.html) and the Chrome extension (popup).
+ * Pure functions only: no DOM, no network, no storage. Everything runs on the user's device.
+ *
+ * Rules & thresholds (checked December 2026):
+ *  - Amazon main image: pure white background RGB 255,255,255; product fills >= 85% of the frame;
+ *    whole product in frame; 500-10,000 px longest side (>= 1,000 px for zoom, >= 1,600 px optimal);
+ *    JPEG preferred (TIFF/PNG/non-animated GIF accepted; WebP not accepted); <= 10 MB.
+ *    Amazon does not publish its exact fill formula or its tolerance on near-white, so the
+ *    thresholds below (border ring = outer 1% of the shorter side; 99% exact-white pass;
+ *    >= 250 "near white" warn; fill measured by the longer side of the product bounding box)
+ *    are this tool's own and are stated as such in the UI.
+ *  - Etsy listing photos: at least 2,000 px on the shortest side recommended (first photo 635 px
+ *    minimum); first photo landscape or square; thumbnails are centre-cropped to square and 4:3;
+ *    transparent PNG areas show as black on Etsy; files over 1 MB can stall uploads.
+ *  - Shopify product media: 2,048 x 2,048 px square recommended; ceiling 5,000 x 5,000 px /
+ *    25 MP; under 20 MB; zoom above 800 x 800 px.
+ *
+ * This is an independent tool. It is not affiliated with, endorsed by, or sponsored by
+ * Amazon, Etsy or Shopify. A pass here matches published guidance; the marketplace makes the
+ * final call.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.MainShotCore = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var VERSION = '1.0.0';
+  var MB = 1024 * 1024;
+
+  var DEFAULTS = {
+    preset: 'amazon',
+    whiteCutoff: 245,     // a pixel with any channel below this counts as "product" (not white)
+    borderRingPct: 0.01,  // border ring = outer 1% of the shorter side
+    borderRingMin: 2
+  };
+
+  var PRESET_IDS = ['amazon', 'etsy', 'shopify'];
+
+  /* ------------------------------------------------------------------ *
+   *  Localized messages (en / ko). {name} placeholders are interpolated.
+   * ------------------------------------------------------------------ */
+  var MESSAGES = {
+    en: {
+      'preset.amazon': 'Amazon main image',
+      'preset.amazon.desc': 'Pure white RGB 255,255,255 · 85% fill · 500–10,000 px · JPEG · ≤10 MB',
+      'preset.etsy': 'Etsy listing photo',
+      'preset.etsy.desc': '≥2,000 px shortest side · landscape or square first photo · safe centre crops',
+      'preset.shopify': 'Shopify product image',
+      'preset.shopify.desc': '2,048 px square recommended · ≤5,000 px / 25 MP · ≤20 MB',
+
+      'chk.rule': 'Rule',
+      'chk.measured': 'Measured',
+      'chk.target': 'Target',
+
+      'checks.bg.title': 'Background',
+      'checks.bg.pure': 'The border ring is pure white (RGB 255,255,255).',
+      'checks.bg.near': 'Looks white, but {near} of border pixels sit at 250+ instead of exact 255. JPEG compression or an off-white backdrop causes this — Amazon asks for 255,255,255.',
+      'checks.bg.notwhite': 'The border is not a plain white background ({exact} of border pixels are exact white). Amazon main images need pure white RGB 255,255,255.',
+      'checks.bg.transparent': '{trans} of border pixels are transparent. Transparency is not white — over a marketplace page it can show as grey or black.',
+
+      'checks.fill.title': 'Product fill',
+      'checks.fill.ok': 'The product spans {v} of the frame (longer side of its bounding box) — at or above the 85% guideline.',
+      'checks.fill.close': 'The product spans {v} of the frame — a little under 85%. Cropping tighter would make it look bigger in search thumbnails.',
+      'checks.fill.small': 'The product only spans {v} of the frame. Amazon asks for about 85%; small products lose clicks in thumbnails.',
+      'checks.fill.none': 'No product was detected — the whole image is white (or lighter than the {cut} cutoff).',
+
+      'checks.edge.title': 'Whole product in frame',
+      'checks.edge.ok': 'No product pixels touch the outer edge.',
+      'checks.edge.touch': '{v} of the outer edge is product — the photo is cropped or the product runs out of the frame.',
+      'checks.edge.none': 'No product detected at the edge.',
+
+      'checks.size.title': 'Resolution',
+      'checks.res.title': 'Resolution',
+      'checks.orient.title': 'Orientation',
+      'checks.thumb.title': 'Thumbnail crops',
+      'checks.transparent.title': 'Transparency',
+      'checks.size.ok': '{v} px on the longest side — zoom is enabled and you are past the 1,600 px optimum.',
+      'checks.size.optimal': '{v} px on the longest side — zoom works from 1,000 px, and Amazon calls 1,600 px+ optimal.',
+      'checks.size.zoom': '{v} px on the longest side — below 1,000 px shoppers get no zoom.',
+      'checks.size.limit': '{v} px on the longest side is outside Amazon’s accepted 500–10,000 px range.',
+
+      'checks.type.title': 'File type',
+      'checks.type.ok': '{v} — accepted by Amazon.',
+      'checks.type.preferred': '{v} is accepted, but Amazon lists JPEG as the preferred format.',
+      'checks.type.unsupported': '{v} is not one of Amazon’s accepted formats (JPEG, TIFF, PNG, non-animated GIF).',
+
+      'checks.filesize.title': 'File size',
+      'checks.filesize.ok': '{v} — within the 10 MB upload limit.',
+      'checks.filesize.limit': '{v} is over Amazon’s 10 MB upload limit.',
+
+      'checks.aspect.title': 'Aspect ratio',
+      'checks.aspect.square': 'Square — matches Amazon’s square display frame.',
+      'checks.aspect.nonsquare': '{w}×{h} is not square. Amazon displays main images in a square frame; non-square images get padded or cropped.',
+      'checks.etsy.aspect.note': '{w}×{h} — Etsy shows the same shape as your first photo across the listing.',
+
+      'checks.etsy.res.ok': '{v} px on the shortest side — clears Etsy’s 2,000 px recommendation.',
+      'checks.etsy.res.low': '{v} px on the shortest side — under Etsy’s 2,000 px recommendation (hover-zoom looks softer).',
+      'checks.etsy.res.min': '{v} px on the shortest side — under the 635 px minimum for a first photo, which can push the listing lower in search.',
+      'checks.etsy.orient.ok': 'Landscape or square — what Etsy recommends for a first photo.',
+      'checks.etsy.orient.portrait': 'Portrait photo. Etsy recommends a landscape or square first photo so the centre thumbnail crop keeps the product.',
+      'checks.etsy.thumb.ok': 'The product stays inside both Etsy’s square and 4:3 centre thumbnail crops.',
+      'checks.etsy.thumb.crop': 'The product would be clipped by Etsy’s centre-cropped square or 4:3 thumbnail. Add breathing room around the product.',
+      'checks.etsy.transparent': '{v} of pixels are transparent. Etsy shows transparent areas as black — export as JPEG.',
+      'checks.etsy.filesize': '{v} — Etsy has no hard limit, but files over 1 MB can stall on slow connections.',
+      'checks.etsy.type.ok': '{v} — accepted by Etsy.',
+      'checks.etsy.type.warn': '{v} is not among Etsy’s listed formats (JPG, PNG, GIF).',
+
+      'checks.shopify.res.ok': '{v} px on the shortest side — meets Shopify’s 2,048 px square recommendation.',
+      'checks.shopify.res.low': '{v} px on the shortest side — under the 2,048 px square Shopify recommends; the browser will stretch it.',
+      'checks.shopify.max': '{w}×{h} is over Shopify’s ceiling of 5,000×5,000 px / 25 MP.',
+      'checks.shopify.filesize.ok': '{v} — within Shopify’s 20 MB limit.',
+      'checks.shopify.filesize.limit': '{v} is over Shopify’s 20 MB limit.',
+      'checks.shopify.aspect': 'Non-square. Most themes display square product images; 2,048×2,048 is Shopify’s own example.',
+      'checks.shopify.aspect_sq': 'Square — the shape most themes expect.',
+      'checks.shopify.type': '{v} — Shopify accepts common formats and serves WebP automatically.',
+      'checks.shopify.transparent': '{v} transparent pixels — fine on Shopify; transparency is preserved.',
+
+      'status.pass': 'Ready to upload',
+      'status.warn': 'Almost there',
+      'status.fail': 'Fix before upload',
+      'status.pass.sub': 'Everything checked passes for this marketplace.',
+      'status.warn.sub': '{n} thing(s) worth improving, nothing that clearly breaks a rule.',
+      'status.fail.sub': '{n} rule(s) fail — fix them before you upload.',
+
+      'fix.title': 'One-click fix',
+      'fix.desc': 'Whitens the light background connected to the edges to pure white, trims to the product and centres it at your fill percentage on a clean square canvas. Nothing is uploaded.',
+      'fix.whitePoint': 'White point',
+      'fix.whitePoint.hint': 'Pixels at or above this brightness that connect to the border become pure white. Lower it if the backdrop is grey; raise it to 254–255 to protect very light products.',
+      'fix.size': 'Output size',
+      'fix.fill': 'Fill',
+      'fix.format': 'Format',
+      'fix.run': 'Fix & re-check',
+      'fix.working': 'Working…',
+      'fix.download': 'Download fixed image',
+      'fix.again': 'Change settings & re-run',
+      'fix.notFixable': 'The background is not a plain light backdrop, so the offline fix cannot whiten it safely. Use a cut-out or a light, even backdrop.',
+      'fix.error.none': 'No product found to fit on the white canvas.',
+      'fix.error.small': 'The image is too small to analyse.',
+      'fix.result.title': 'Fixed image',
+      'fix.result.desc': 'Re-checked after fixing: background {bg} pure white, fill {fill}, {w}×{h} px, {size}.',
+      'fix.before': 'Before',
+      'fix.after': 'After',
+
+      'ui.tagline': 'Main image checker & fixer for marketplace sellers',
+      'ui.h1': 'Is your main image shelf-ready?',
+      'ui.sub': 'Drop a product photo and check it against Amazon, Etsy and Shopify main-image rules in seconds — then fix it to pure white at 85% fill in one click. Nothing leaves your device.',
+      'ui.privacy.badge': '100% on-device · no upload · no account',
+      'ui.drop.title': 'Drop a product photo here',
+      'ui.drop.hint': 'or click to choose · paste with Ctrl+V · JPG, PNG, WebP, GIF',
+      'ui.drop.sample': 'Try a sample photo',
+      'ui.drop.choose': 'Choose image',
+      'ui.paste': 'Paste image',
+      'ui.pasteFail': 'No image found on the clipboard',
+      'ui.change': 'Change image',
+      'ui.preset.label': 'Check against',
+      'ui.preview.overlay': 'Show measuring overlay',
+      'ui.preview.overlay.note': 'Blue = product box · magenta = border ring',
+      'ui.preview.transparency': 'Transparency grid on',
+      'ui.copyReport': 'Copy report',
+      'ui.copied': 'Report copied',
+      'ui.reset': 'Start over',
+      'ui.theme': 'Theme',
+      'ui.lang': 'Language',
+      'ui.footer.disclaimer': 'MainShot is an independent tool, not affiliated with Amazon, Etsy or Shopify. Marketplace rules change — the final decision is the marketplace’s. Rules checked December 2026.',
+      'ui.footer.privacy': 'Your images are processed in this browser tab. Nothing is uploaded, stored or tracked.',
+      'ui.report.title': 'MainShot report',
+      'ui.report.file': 'File',
+      'ui.report.preset': 'Preset',
+      'ui.report.status': 'Status',
+      'ui.report.dims': 'Dimensions',
+      'ui.error.notImage': 'That file is not an image MainShot can read.',
+      'ui.error.decode': 'The image could not be decoded in this browser.',
+      'ui.sample.note': 'Sample: 1,200×1,200 photo, off-white backdrop, product at 62% fill',
+      'ui.status.line': '{p} passed · {w} warning(s) · {f} failed · {i} note(s)',
+      'ui.what.changed': 'What the fix changed',
+      'ui.fixedTag': '(fixed)',
+      'ui.beforeAfter.bg': 'Border pure white',
+      'ui.beforeAfter.fill': 'Product fill',
+      'ui.beforeAfter.size': 'Canvas',
+      'ui.beforeAfter.type': 'File type'
+    },
+    ko: {
+      'preset.amazon': '아마존 대표 이미지',
+      'preset.amazon.desc': '순수 흰색 RGB 255,255,255 · 상품 85% · 500~10,000px · JPEG · 10MB 이하',
+      'preset.etsy': '엣시 리스팅 사진',
+      'preset.etsy.desc': '짧은 변 2,000px 이상 · 첫 사진은 가로 또는 정사각 · 중앙 썸네일 크롭 안전',
+      'preset.shopify': '쇼피파이 상품 이미지',
+      'preset.shopify.desc': '2,048px 정사각 권장 · 5,000px / 25MP 이하 · 20MB 이하',
+
+      'chk.rule': '기준',
+      'chk.measured': '측정값',
+      'chk.target': '기준값',
+
+      'checks.bg.title': '배경',
+      'checks.bg.pure': '테두리 영역이 순수 흰색(RGB 255,255,255)입니다.',
+      'checks.bg.near': '흰색처럼 보이지만 테두리 픽셀의 {near}가 정확히 255가 아니라 250 이상입니다. JPEG 압축이나 미색 배경이 원인입니다 — 아마존은 255,255,255를 요구합니다.',
+      'checks.bg.notwhite': '테두리가 단색 흰 배경이 아닙니다(테두리 픽셀 중 정확히 흰색 {exact}). 아마존 대표 이미지는 순수 흰색 RGB 255,255,255가 필요합니다.',
+      'checks.bg.transparent': '테두리 픽셀의 {trans}가 투명입니다. 투명은 흰색이 아니며, 마켓 페이지에서 회색이나 검정으로 보일 수 있습니다.',
+
+      'checks.fill.title': '상품 채움 비율',
+      'checks.fill.ok': '상품 바운딩 박스의 긴 변이 화면의 {v}로 85% 기준 이상입니다.',
+      'checks.fill.close': '상품이 화면의 {v}로 85%에 살짝 못 미칩니다. 여백을 조금만 잘라내면 검색 썸네일에서 더 크게 보입니다.',
+      'checks.fill.small': '상품이 화면의 {v}밖에 차지하지 않습니다. 아마존 기준은 약 85%이며, 작게 보이면 썸네일 클릭이 줄어듭니다.',
+      'checks.fill.none': '상품을 찾지 못했습니다 — 이미지 전체가 흰색이거나 {cut} 컷오프보다 밝습니다.',
+
+      'checks.edge.title': '상품 전체가 프레임 안에',
+      'checks.edge.ok': '상품 픽셀이 바깥 테두리에 닿지 않습니다.',
+      'checks.edge.touch': '바깥 테두리의 {v}가 상품입니다 — 사진이 잘렸거나 상품이 프레임 밖으로 나갑니다.',
+      'checks.edge.none': '테두리에 상품이 없습니다.',
+
+      'checks.size.title': '해상도',
+      'checks.res.title': '해상도',
+      'checks.orient.title': '방향',
+      'checks.thumb.title': '썸네일 크롭',
+      'checks.transparent.title': '투명도',
+      'checks.size.ok': '긴 변 {v}px — 확대(줌)가 켜지고 1,600px 권장 기준도 넘습니다.',
+      'checks.size.optimal': '긴 변 {v}px — 줌은 1,000px부터 되고, 아마존은 1,600px 이상을 권장합니다.',
+      'checks.size.zoom': '긴 변 {v}px — 1,000px 미만이라 구매자 확대(줌)가 안 됩니다.',
+      'checks.size.limit': '긴 변 {v}px는 아마존 허용 범위(500~10,000px)를 벗어납니다.',
+
+      'checks.type.title': '파일 형식',
+      'checks.type.ok': '{v} — 아마존 허용 형식입니다.',
+      'checks.type.preferred': '{v}도 허용되지만, 아마존은 JPEG를 권장 형식으로 안내합니다.',
+      'checks.type.unsupported': '{v}는 아마존 허용 형식(JPEG, TIFF, PNG, 애니메이션 아닌 GIF)이 아닙니다.',
+
+      'checks.filesize.title': '파일 크기',
+      'checks.filesize.ok': '{v} — 10MB 업로드 한도 이내입니다.',
+      'checks.filesize.limit': '{v} — 아마존 10MB 업로드 한도를 넘습니다.',
+
+      'checks.aspect.title': '가로세로 비율',
+      'checks.aspect.square': '정사각 — 아마존의 정사각 표시 프레임과 맞습니다.',
+      'checks.aspect.nonsquare': '{w}×{h} 정사각이 아닙니다. 아마존은 대표 이미지를 정사각 프레임에 표시하므로 여백이 생기거나 잘릴 수 있습니다.',
+      'checks.etsy.aspect.note': '{w}×{h} — 엣시는 첫 사진의 비율을 리스팅 전체에 그대로 씁니다.',
+
+      'checks.etsy.res.ok': '짧은 변 {v}px — 엣시 권장 2,000px를 넘습니다.',
+      'checks.etsy.res.low': '짧은 변 {v}px — 엣시 권장 2,000px 미만이라 호버 확대가 흐려질 수 있습니다.',
+      'checks.etsy.res.min': '짧은 변 {v}px — 첫 사진 최소 635px 미만이라 검색 노출이 밀릴 수 있습니다.',
+      'checks.etsy.orient.ok': '가로 또는 정사각 — 엣시가 첫 사진에 권장하는 방향입니다.',
+      'checks.etsy.orient.portrait': '세로 사진입니다. 엣시는 중앙 썸네일 크롭에서 상품이 남도록 가로나 정사각 첫 사진을 권장합니다.',
+      'checks.etsy.thumb.ok': '상품이 엣시의 정사각·4:3 중앙 썸네일 크롭 안에 모두 들어갑니다.',
+      'checks.etsy.thumb.crop': '엣시 중앙 크롭(정사각 또는 4:3) 썸네일에서 상품이 잘릴 수 있습니다. 상품 둘레에 여백을 두세요.',
+      'checks.etsy.transparent': '픽셀의 {v}가 투명입니다. 엣시는 투명 영역을 검정으로 보여 줍니다 — JPEG로 내보내세요.',
+      'checks.etsy.filesize': '{v} — 엣시는 하드 한도가 없지만 1MB를 넘으면 느린 연결에서 업로드가 멈출 수 있습니다.',
+      'checks.etsy.type.ok': '{v} — 엣시 허용 형식입니다.',
+      'checks.etsy.type.warn': '{v}는 엣시 안내 형식(JPG, PNG, GIF)이 아닙니다.',
+
+      'checks.shopify.res.ok': '짧은 변 {v}px — 쇼피파이 권장 2,048px 정사각 기준을 충족합니다.',
+      'checks.shopify.res.low': '짧은 변 {v}px — 쇼피파이 권장 2,048px 정사각 미만이라 브라우저가 늘려 보여 줍니다.',
+      'checks.shopify.max': '{w}×{h} — 쇼피파이 상한(5,000×5,000px / 25MP)을 넘습니다.',
+      'checks.shopify.filesize.ok': '{v} — 쇼피파이 20MB 한도 이내입니다.',
+      'checks.shopify.filesize.limit': '{v} — 쇼피파이 20MB 한도를 넘습니다.',
+      'checks.shopify.aspect': '정사각이 아닙니다. 대부분의 테마는 상품 이미지를 정사각으로 표시하며, 쇼피파이도 2,048×2,048을 예시로 듭니다.',
+      'checks.shopify.aspect_sq': '정사각 — 대부분의 테마가 기대하는 비율입니다.',
+      'checks.shopify.type': '{v} — 쇼피파이는 일반적인 형식을 받고 WebP로 자동 변환해 제공합니다.',
+      'checks.shopify.transparent': '투명 픽셀 {v} — 쇼피파이에서는 문제없으며 투명도가 유지됩니다.',
+
+      'status.pass': '업로드해도 좋습니다',
+      'status.warn': '거의 다 됐어요',
+      'status.fail': '업로드 전 수정 필요',
+      'status.pass.sub': '이 마켓 기준의 모든 점검이 통과했습니다.',
+      'status.warn.sub': '개선하면 좋을 항목 {n}개 — 명백히 어기는 규칙은 없습니다.',
+      'status.fail.sub': '실패한 규칙 {n}개 — 업로드 전에 고치세요.',
+
+      'fix.title': '원클릭 보정',
+      'fix.desc': '테두리에 이어진 밝은 배경만 순수 흰색으로 바꾸고, 상품에 맞춰 잘라 정사각 캔버스 가운데에 지정한 비율로 놓습니다. 업로드 없음.',
+      'fix.whitePoint': '흰색 기준점',
+      'fix.whitePoint.hint': '이 밝기 이상이면서 테두리에 이어진 픽셀을 순수 흰색으로 바꿉니다. 배경이 회색이면 낮추고, 아주 밝은 상품을 지키려면 254~255로 올리세요.',
+      'fix.size': '출력 크기',
+      'fix.fill': '채움 비율',
+      'fix.format': '형식',
+      'fix.run': '보정하고 다시 검사',
+      'fix.working': '처리 중…',
+      'fix.download': '보정된 이미지 내려받기',
+      'fix.again': '설정 바꿔 다시 실행',
+      'fix.notFixable': '배경이 단순한 밝은 단색이 아니라 오프라인 보정으로 안전하게 흰색 처리할 수 없습니다. 누끼(투명 PNG)나 밝고 고른 배경을 쓰세요.',
+      'fix.error.none': '흰 캔버스에 배치할 상품을 찾지 못했습니다.',
+      'fix.error.small': '이미지가 너무 작아 분석할 수 없습니다.',
+      'fix.result.title': '보정된 이미지',
+      'fix.result.desc': '보정 후 재검사: 배경 순수 흰색 {bg}, 채움 {fill}, {w}×{h}px, {size}.',
+      'fix.before': '보정 전',
+      'fix.after': '보정 후',
+
+      'ui.tagline': '마켓 셀러용 대표 이미지 검사·보정 도구',
+      'ui.h1': '대표 이미지, 그대로 올려도 될까요?',
+      'ui.sub': '상품 사진을 올리면 아마존·엣시·쇼피파이 대표 이미지 규칙을 몇 초 만에 검사하고, 순수 흰색 85% 비율로 한 번에 보정합니다. 이미지는 기기 밖으로 나가지 않습니다.',
+      'ui.privacy.badge': '100% 기기 내 처리 · 업로드 없음 · 가입 없음',
+      'ui.drop.title': '여기에 상품 사진을 놓으세요',
+      'ui.drop.hint': '클릭해서 선택 · Ctrl+V로 붙여넣기 · JPG, PNG, WebP, GIF',
+      'ui.drop.sample': '예시 사진으로 해보기',
+      'ui.drop.choose': '이미지 선택',
+      'ui.paste': '이미지 붙여넣기',
+      'ui.pasteFail': '클립보드에 이미지가 없습니다',
+      'ui.change': '다른 이미지',
+      'ui.preset.label': '검사 기준',
+      'ui.preview.overlay': '측정 오버레이 보기',
+      'ui.preview.overlay.note': '파랑 = 상품 박스 · 자홍 = 테두리 영역',
+      'ui.preview.transparency': '투명 격자 배경',
+      'ui.copyReport': '리포트 복사',
+      'ui.copied': '리포트를 복사했습니다',
+      'ui.reset': '처음부터',
+      'ui.theme': '테마',
+      'ui.lang': '언어',
+      'ui.footer.disclaimer': 'MainShot은 독립 도구이며 아마존·엣시·쇼피파이와 관련이 없습니다. 마켓 규칙은 바뀔 수 있고 최종 판단은 마켓이 합니다. 규칙 확인: 2026년 12월.',
+      'ui.footer.privacy': '이미지는 이 브라우저 탭 안에서만 처리됩니다. 업로드·저장·추적 없음.',
+      'ui.report.title': 'MainShot 리포트',
+      'ui.report.file': '파일',
+      'ui.report.preset': '기준',
+      'ui.report.status': '판정',
+      'ui.report.dims': '크기',
+      'ui.error.notImage': 'MainShot이 읽을 수 없는 파일입니다.',
+      'ui.error.decode': '이 브라우저에서 이미지를 열지 못했습니다.',
+      'ui.sample.note': '예시: 1,200×1,200 사진, 미색 배경, 상품 채움 62%',
+      'ui.status.line': '통과 {p} · 주의 {w} · 실패 {f} · 참고 {i}',
+      'ui.what.changed': '보정으로 바뀐 점',
+      'ui.fixedTag': '(보정됨)',
+      'ui.beforeAfter.bg': '테두리 순수 흰색',
+      'ui.beforeAfter.fill': '상품 채움',
+      'ui.beforeAfter.size': '캔버스',
+      'ui.beforeAfter.type': '파일 형식'
+    }
+  };
+
+  function msg(lang, key, params) {
+    var table = MESSAGES[lang] || MESSAGES.en;
+    var s = table[key];
+    if (s == null) s = (MESSAGES.en[key] != null ? MESSAGES.en[key] : key);
+    if (params) {
+      s = s.replace(/\{(\w+)\}/g, function (m, k) {
+        return params[k] != null ? String(params[k]) : m;
+      });
+    }
+    return s;
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  Small helpers
+   * ------------------------------------------------------------------ */
+  function round1(x) { return Math.round(x * 10) / 10; }
+  function pct(x) { return (Math.round(x * 10) / 10).toFixed(1) + '%'; }
+  function fmtInt(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function formatBytes(n) {
+    if (n == null || isNaN(n)) return '—';
+    if (n < 1024) return Math.round(n) + ' B';
+    if (n < MB) return (Math.round(n / 1024 * 10) / 10).toFixed(1) + ' KB';
+    return (Math.round(n / MB * 100) / 100).toFixed(2) + ' MB';
+  }
+  function shortType(t) {
+    if (!t) return '—';
+    var s = String(t).toLowerCase();
+    if (s === 'image/jpeg' || s === 'image/jpg') return 'JPEG';
+    if (s === 'image/png') return 'PNG';
+    if (s === 'image/webp') return 'WebP';
+    if (s === 'image/gif') return 'GIF';
+    if (s === 'image/tiff' || s === 'image/tif') return 'TIFF';
+    if (s === 'image/avif') return 'AVIF';
+    if (s === 'image/heic' || s === 'image/heif') return 'HEIC';
+    var m = /^image\/(\w+)/.exec(s);
+    return m ? m[1].toUpperCase() : String(t).toUpperCase();
+  }
+  function typeCategory(t) {
+    var s = String(t || '').toLowerCase();
+    if (s === 'image/jpeg' || s === 'image/jpg') return 'jpeg';
+    if (s === 'image/png') return 'png';
+    if (s === 'image/gif') return 'gif';
+    if (s === 'image/tiff' || s === 'image/tif') return 'tiff';
+    if (s === 'image/webp') return 'webp';
+    if (s === 'image/avif') return 'avif';
+    if (s === 'image/heic' || s === 'image/heif') return 'heic';
+    return 'other';
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  analyze(pixels, meta, options)
+   *   pixels: { width, height, data } — RGBA bytes (Uint8ClampedArray / Array)
+   *   meta:   { name, type, size }   — optional
+   *   options:{ preset, whiteCutoff, borderRingPct, borderRingMin }
+   * ------------------------------------------------------------------ */
+  function analyze(pixels, meta, options) {
+    var o = {};
+    var k;
+    for (k in DEFAULTS) o[k] = DEFAULTS[k];
+    if (options) for (k in options) if (options[k] != null) o[k] = options[k];
+    var preset = PRESET_IDS.indexOf(o.preset) >= 0 ? o.preset : 'amazon';
+    meta = meta || {};
+
+    var w = pixels.width | 0, h = pixels.height | 0, d = pixels.data;
+    var n = w * h;
+    if (w < 2 || h < 2 || !d || d.length < n * 4) {
+      return { error: 'too_small', preset: preset, width: w, height: h };
+    }
+
+    var cutoff = o.whiteCutoff;
+    var longest = Math.max(w, h), shortest = Math.min(w, h);
+    var ring = Math.max(o.borderRingMin, Math.round(shortest * o.borderRingPct));
+    var i, p, r, g, b, a, mn, mx, xx, yy;
+
+    // ---- pass 1: border ring stats + histogram for the modal backdrop colour ----
+    var ringTotal = 0, ringExact = 0, ringNear = 0, ringTransparent = 0, ringProduct = 0, ringLight = 0;
+    var ringLumSum = 0;
+    var hist = new Int32Array(32768);
+    var TOL = 14;
+
+    function ringPixel(px, py) {
+      var pp = (py * w + px) * 4;
+      ringTotal++;
+      var rr = d[pp], gg = d[pp + 1], bb = d[pp + 2], aa = d[pp + 3];
+      if (aa < 16) { ringTransparent++; ringLight++; return; }
+      if (aa < 255) { var f = aa / 255; rr = rr * f + 255 * (1 - f); gg = gg * f + 255 * (1 - f); bb = bb * f + 255 * (1 - f); }
+      var lo = rr < gg ? (rr < bb ? rr : bb) : (gg < bb ? gg : bb);
+      var hi = rr > gg ? (rr > bb ? rr : bb) : (gg > bb ? gg : bb);
+      ringLumSum += (0.2126 * rr + 0.7152 * gg + 0.0722 * bb);
+      if (lo >= 225) ringLight++;
+      if (rr >= 255 && gg >= 255 && bb >= 255) ringExact++;
+      else if (lo >= 250 && (hi - lo) <= 6) ringNear++;
+      if (lo < cutoff) ringProduct++;
+      hist[((rr >> 3) << 10) | ((gg >> 3) << 5) | (bb >> 3)]++;
+    }
+    for (yy = 0; yy < ring; yy++) for (xx = 0; xx < w; xx++) ringPixel(xx, yy);
+    for (yy = h - ring; yy < h; yy++) for (xx = 0; xx < w; xx++) ringPixel(xx, yy);
+    for (yy = ring; yy < h - ring; yy++) {
+      for (xx = 0; xx < ring; xx++) ringPixel(xx, yy);
+      for (xx = w - ring; xx < w; xx++) ringPixel(xx, yy);
+    }
+
+    var modalBin = -1, modalCount = 0;
+    for (i = 0; i < 32768; i++) if (hist[i] > modalCount) { modalCount = hist[i]; modalBin = i; }
+
+    var bgRef = null, ringSimilar = 0;
+    if (modalBin >= 0 && modalCount >= ringTotal * 0.25) {
+      var sr = 0, sg = 0, sb = 0, sc = 0;
+      for (yy = 0; yy < ring; yy++) for (xx = 0; xx < w; xx++) accumRing(xx, yy);
+      for (yy = h - ring; yy < h; yy++) for (xx = 0; xx < w; xx++) accumRing(xx, yy);
+      for (yy = ring; yy < h - ring; yy++) { for (xx = 0; xx < ring; xx++) accumRing(xx, yy); for (xx = w - ring; xx < w; xx++) accumRing(xx, yy); }
+      if (sc > 0) {
+        bgRef = [sr / sc, sg / sc, sb / sc];
+        for (yy = 0; yy < ring; yy++) for (xx = 0; xx < w; xx++) simRing(xx, yy);
+        for (yy = h - ring; yy < h; yy++) for (xx = 0; xx < w; xx++) simRing(xx, yy);
+        for (yy = ring; yy < h - ring; yy++) { for (xx = 0; xx < ring; xx++) simRing(xx, yy); for (xx = w - ring; xx < w; xx++) simRing(xx, yy); }
+      }
+    }
+    function accumRing(px, py) {
+      var pp = (py * w + px) * 4;
+      if (d[pp + 3] < 16) return;
+      var rr = d[pp], gg = d[pp + 1], bb = d[pp + 2];
+      if (d[pp + 3] < 255) { var f = d[pp + 3] / 255; rr = rr * f + 255 * (1 - f); gg = gg * f + 255 * (1 - f); bb = bb * f + 255 * (1 - f); }
+      if ((((rr >> 3) << 10) | ((gg >> 3) << 5) | (bb >> 3)) !== modalBin) return;
+      sr += rr; sg += gg; sb += bb; sc++;
+    }
+    function simRing(px, py) {
+      var pp = (py * w + px) * 4;
+      if (d[pp + 3] < 16) { ringSimilar++; return; }
+      var rr = d[pp], gg = d[pp + 1], bb = d[pp + 2];
+      if (d[pp + 3] < 255) { var f = d[pp + 3] / 255; rr = rr * f + 255 * (1 - f); gg = gg * f + 255 * (1 - f); bb = bb * f + 255 * (1 - f); }
+      if (Math.max(Math.abs(rr - bgRef[0]), Math.abs(gg - bgRef[1]), Math.abs(bb - bgRef[2])) <= TOL) ringSimilar++;
+    }
+
+    var plainModel = !!bgRef && (ringSimilar / ringTotal) >= 0.6;
+    var bgModel = plainModel ? 'plain' : ((ringTransparent / ringTotal) >= 0.5 ? 'transparent' : 'scene');
+
+    function isProductPixel(pp) {
+      var aa = d[pp + 3];
+      if (aa < 16) return false;
+      var rr = d[pp], gg = d[pp + 1], bb = d[pp + 2];
+      if (aa < 255) { var f = aa / 255; rr = rr * f + 255 * (1 - f); gg = gg * f + 255 * (1 - f); bb = bb * f + 255 * (1 - f); }
+      if (plainModel) {
+        return Math.max(Math.abs(rr - bgRef[0]), Math.abs(gg - bgRef[1]), Math.abs(bb - bgRef[2])) > TOL;
+      }
+      if (bgModel === 'transparent') return true;   // any opaque pixel on a transparent backdrop is "product"
+      var lo = rr < gg ? (rr < bb ? rr : bb) : (gg < bb ? gg : bb);
+      return lo < cutoff;
+    }
+
+    // ---- pass 2: whole-image metrics -------------------------------------
+    var transparentPixels = 0;
+    var fgPixels = 0;
+    var x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (i = 0, p = 0; i < n; i++, p += 4) {
+      if (d[p + 3] < 16) { transparentPixels++; continue; }
+      if (isProductPixel(p)) {
+        fgPixels++;
+        var px = i % w, py = (i - px) / w;
+        if (px < x0) x0 = px;
+        if (px > x1) x1 = px;
+        if (py < y0) y0 = py;
+        if (py > y1) y1 = py;
+      }
+    }
+
+    // ---- pass 3: outermost edge pixels (crop test) ------------------------
+    var edgeTotal = 2 * w + 2 * (h - 2);
+    var edgeProduct = 0;
+    var ex, ey;
+    for (ex = 0; ex < w; ex++) {
+      if (isProductPixel(ex * 4)) edgeProduct++;
+      if (isProductPixel(((h - 1) * w + ex) * 4)) edgeProduct++;
+    }
+    for (ey = 1; ey < h - 1; ey++) {
+      if (isProductPixel(ey * w * 4)) edgeProduct++;
+      if (isProductPixel((ey * w + w - 1) * 4)) edgeProduct++;
+    }
+
+    // ---- derived metrics ---------------------------------------------------
+    var bw = fgPixels ? (x1 - x0 + 1) : 0;
+    var bh = fgPixels ? (y1 - y0 + 1) : 0;
+    var fillLongestPct = fgPixels ? (Math.max(bw / w, bh / h) * 100) : 0;
+    var fillAreaPct = fgPixels ? ((bw * bh) / (w * h) * 100) : 0;
+    var cx = fgPixels ? ((x0 + x1 + 1) / 2) : w / 2;
+    var cy = fgPixels ? ((y0 + y1 + 1) / 2) : h / 2;
+    var offX = (cx - w / 2) / w * 100;
+    var offY = (cy - h / 2) / h * 100;
+
+    var border = {
+      ring: ring,
+      exactWhitePct: ringExact / ringTotal * 100,
+      nearWhitePct: ringNear / ringTotal * 100,
+      transparentPct: ringTransparent / ringTotal * 100,
+      lightPct: ringLight / ringTotal * 100,
+      productPct: ringProduct / ringTotal * 100,
+      meanLum: ringLumSum / ringTotal,
+      modalBg: bgRef,
+      plainPct: ringSimilar / ringTotal * 100,
+      plainModel: plainModel,
+      model: bgModel
+    };
+    var fill = {
+      longestPct: fillLongestPct,
+      areaPct: fillAreaPct,
+      bbox: { x0: x0, y0: y0, x1: x1, y1: y1, w: bw, h: bh },
+      centered: Math.abs(offX) <= 5 && Math.abs(offY) <= 5,
+      offCenterXPct: offX,
+      offCenterYPct: offY,
+      productPixels: fgPixels
+    };
+    var edge = {
+      touches: edgeProduct > 0,
+      edgeProductPct: edgeProduct / edgeTotal * 100
+    };
+    var transparency = { transparentPct: transparentPixels / n * 100 };
+
+    var ctx = {
+      w: w, h: h, longest: longest, shortest: shortest, cutoff: cutoff,
+      border: border, fill: fill, edge: edge, transparency: transparency,
+      typeCat: typeCategory(meta.type || ''), typeLabel: shortType(meta.type || ''),
+      typeMissing: !meta.type,
+      fileSize: typeof meta.size === 'number' ? meta.size : null
+    };
+
+    var checks = preset === 'amazon' ? amazonChecks(ctx)
+      : preset === 'etsy' ? etsyChecks(ctx)
+      : shopifyChecks(ctx);
+
+    var counts = { pass: 0, warn: 0, fail: 0, info: 0 };
+    for (i = 0; i < checks.length; i++) counts[checks[i].status]++;
+    var status = counts.fail > 0 ? 'fail' : (counts.warn > 0 ? 'warn' : 'pass');
+
+    // can the offline fix handle this background? (plain, light backdrop: >= 50% of the border ring is light)
+    var fixable = border.lightPct >= 50 && fill.productPixels > 0;
+
+    return {
+      preset: preset,
+      width: w, height: h, longest: longest, shortest: shortest,
+      megapixels: Math.round(n / 1000000 * 100) / 100,
+      meta: { name: meta.name || '', type: meta.type || '', size: typeof meta.size === 'number' ? meta.size : null },
+      border: border,
+      fill: fill,
+      edge: edge,
+      transparency: transparency,
+      checks: checks,
+      counts: counts,
+      status: status,
+      fixable: fixable
+    };
+  }
+
+  /* ---------------------------- Amazon ---------------------------------- */
+  function amazonChecks(c) {
+    var out = [];
+    var b = c.border, f = c.fill, e = c.edge;
+
+    // Background
+    if (b.transparentPct >= 1) {
+      out.push({ id: 'bg', status: 'fail', value: pct(b.transparentPct) + ' transparent', target: 'RGB 255,255,255', msgKey: 'checks.bg.transparent', params: { trans: pct(b.transparentPct) } });
+    } else if (b.exactWhitePct >= 99) {
+      out.push({ id: 'bg', status: 'pass', value: pct(b.exactWhitePct) + ' pure white', target: '≥ 99% exact 255', msgKey: 'checks.bg.pure', params: {} });
+    } else if (b.nearWhitePct >= 99) {
+      out.push({ id: 'bg', status: 'warn', value: pct(b.exactWhitePct) + ' pure white', target: '≥ 99% exact 255', msgKey: 'checks.bg.near', params: { near: pct(b.nearWhitePct) } });
+    } else {
+      out.push({ id: 'bg', status: 'fail', value: pct(b.exactWhitePct) + ' pure white', target: '≥ 99% exact 255', msgKey: 'checks.bg.notwhite', params: { exact: pct(b.exactWhitePct) } });
+    }
+
+    // Fill
+    if (f.productPixels === 0) {
+      out.push({ id: 'fill', status: 'fail', value: '—', target: '≥ 85%', msgKey: 'checks.fill.none', params: { cut: c.cutoff } });
+    } else if (f.longestPct >= 85) {
+      out.push({ id: 'fill', status: 'pass', value: pct(f.longestPct), target: '≥ 85%', msgKey: 'checks.fill.ok', params: { v: pct(f.longestPct) } });
+    } else if (f.longestPct >= 75) {
+      out.push({ id: 'fill', status: 'warn', value: pct(f.longestPct), target: '≥ 85%', msgKey: 'checks.fill.close', params: { v: pct(f.longestPct) } });
+    } else {
+      out.push({ id: 'fill', status: 'fail', value: pct(f.longestPct), target: '≥ 85%', msgKey: 'checks.fill.small', params: { v: pct(f.longestPct) } });
+    }
+
+    // Edge
+    if (e.touches) {
+      out.push({ id: 'edge', status: 'fail', value: pct(e.edgeProductPct), target: 'no product at edge', msgKey: 'checks.edge.touch', params: { v: pct(e.edgeProductPct) } });
+    } else {
+      out.push({ id: 'edge', status: 'pass', value: 'clear', target: 'no product at edge', msgKey: 'checks.edge.ok', params: {} });
+    }
+
+    // Resolution
+    if (c.longest < 500 || c.longest > 10000) {
+      out.push({ id: 'size', status: 'fail', value: fmtInt(c.longest) + ' px', target: '500–10,000 px', msgKey: 'checks.size.limit', params: { v: fmtInt(c.longest) } });
+    } else if (c.longest < 1000) {
+      out.push({ id: 'size', status: 'warn', value: fmtInt(c.longest) + ' px', target: '≥ 1,600 px', msgKey: 'checks.size.zoom', params: { v: fmtInt(c.longest) } });
+    } else if (c.longest < 1600) {
+      out.push({ id: 'size', status: 'warn', value: fmtInt(c.longest) + ' px', target: '≥ 1,600 px', msgKey: 'checks.size.optimal', params: { v: fmtInt(c.longest) } });
+    } else {
+      out.push({ id: 'size', status: 'pass', value: fmtInt(c.longest) + ' px', target: '≥ 1,600 px', msgKey: 'checks.size.ok', params: { v: fmtInt(c.longest) } });
+    }
+
+    // Aspect
+    if (c.w === c.h) {
+      out.push({ id: 'aspect', status: 'pass', value: c.w + '×' + c.h, target: 'square', msgKey: 'checks.aspect.square', params: {} });
+    } else {
+      out.push({ id: 'aspect', status: 'warn', value: c.w + '×' + c.h, target: 'square', msgKey: 'checks.aspect.nonsquare', params: { w: c.w, h: c.h } });
+    }
+
+    // File type
+    if (c.typeCat === 'jpeg') {
+      out.push({ id: 'type', status: 'pass', value: 'JPEG', target: 'JPEG preferred', msgKey: 'checks.type.ok', params: { v: 'JPEG' } });
+    } else if (c.typeCat === 'png' || c.typeCat === 'tiff' || c.typeCat === 'gif') {
+      out.push({ id: 'type', status: 'pass', value: c.typeLabel, target: 'JPEG preferred', msgKey: 'checks.type.preferred', params: { v: c.typeLabel } });
+    } else if (c.typeCat === 'other' && c.typeMissing) {
+      out.push({ id: 'type', status: 'info', value: '—', target: 'JPEG preferred', msgKey: 'checks.type.preferred', params: { v: '—' } });
+    } else {
+      out.push({ id: 'type', status: 'fail', value: c.typeLabel, target: 'JPEG preferred', msgKey: 'checks.type.unsupported', params: { v: c.typeLabel } });
+    }
+
+    // File size
+    if (c.fileSize != null) {
+      if (c.fileSize > 10 * MB) {
+        out.push({ id: 'filesize', status: 'fail', value: formatBytes(c.fileSize), target: '≤ 10 MB', msgKey: 'checks.filesize.limit', params: { v: formatBytes(c.fileSize) } });
+      } else {
+        out.push({ id: 'filesize', status: 'pass', value: formatBytes(c.fileSize), target: '≤ 10 MB', msgKey: 'checks.filesize.ok', params: { v: formatBytes(c.fileSize) } });
+      }
+    }
+    return out;
+  }
+
+  /* ----------------------------- Etsy ----------------------------------- */
+  function etsyChecks(c) {
+    var out = [];
+    var b = c.border, f = c.fill, t = c.transparency;
+
+    if (c.shortest >= 2000) {
+      out.push({ id: 'res', status: 'pass', value: fmtInt(c.shortest) + ' px', target: '≥ 2,000 px shortest side', msgKey: 'checks.etsy.res.ok', params: { v: fmtInt(c.shortest) } });
+    } else if (c.shortest >= 635) {
+      out.push({ id: 'res', status: 'warn', value: fmtInt(c.shortest) + ' px', target: '≥ 2,000 px shortest side', msgKey: 'checks.etsy.res.low', params: { v: fmtInt(c.shortest) } });
+    } else {
+      out.push({ id: 'res', status: 'fail', value: fmtInt(c.shortest) + ' px', target: '≥ 635 px first photo', msgKey: 'checks.etsy.res.min', params: { v: fmtInt(c.shortest) } });
+    }
+
+    if (c.w >= c.h) {
+      out.push({ id: 'orient', status: 'pass', value: c.w + '×' + c.h, target: 'landscape or square', msgKey: 'checks.etsy.orient.ok', params: {} });
+    } else {
+      out.push({ id: 'orient', status: 'warn', value: c.w + '×' + c.h, target: 'landscape or square', msgKey: 'checks.etsy.orient.portrait', params: {} });
+    }
+
+    // Thumbnail safe crops: centre square and centre 4:3
+    var thumbOk = true, thumbDetail = '';
+    if (f.productPixels === 0) {
+      thumbOk = false;
+    } else {
+      var sqSide = Math.min(c.w, c.h);
+      var sqX0 = (c.w - sqSide) / 2, sqY0 = (c.h - sqSide) / 2;
+      var insideSq = f.bbox.x0 >= sqX0 - 0.5 && f.bbox.x1 <= sqX0 + sqSide - 0.5 && f.bbox.y0 >= sqY0 - 0.5 && f.bbox.y1 <= sqY0 + sqSide - 0.5;
+      var w43, h43;
+      if (c.w / c.h >= 4 / 3) { h43 = c.h; w43 = c.h * 4 / 3; } else { w43 = c.w; h43 = c.w * 3 / 4; }
+      var x43 = (c.w - w43) / 2, y43 = (c.h - h43) / 2;
+      var inside43 = f.bbox.x0 >= x43 - 0.5 && f.bbox.x1 <= x43 + w43 - 0.5 && f.bbox.y0 >= y43 - 0.5 && f.bbox.y1 <= y43 + h43 - 0.5;
+      thumbOk = insideSq && inside43;
+      thumbDetail = (insideSq ? 'square ok' : 'square crop clips') + ' · ' + (inside43 ? '4:3 ok' : '4:3 crop clips');
+    }
+    out.push(thumbOk
+      ? { id: 'thumb', status: 'pass', value: thumbDetail || 'inside', target: 'inside centre square & 4:3', msgKey: 'checks.etsy.thumb.ok', params: {} }
+      : { id: 'thumb', status: 'warn', value: thumbDetail || '—', target: 'inside centre square & 4:3', msgKey: 'checks.etsy.thumb.crop', params: {} });
+
+    if (t.transparentPct > 0.5) {
+      out.push({ id: 'transparent', status: 'warn', value: pct(t.transparentPct) + ' transparent', target: 'opaque JPEG', msgKey: 'checks.etsy.transparent', params: { v: pct(t.transparentPct) } });
+    }
+
+    if (c.typeCat === 'jpeg' || c.typeCat === 'png' || c.typeCat === 'gif') {
+      out.push({ id: 'type', status: 'pass', value: c.typeLabel, target: 'JPG / PNG / GIF', msgKey: 'checks.etsy.type.ok', params: { v: c.typeLabel } });
+    } else if (c.typeCat !== 'other') {
+      out.push({ id: 'type', status: 'warn', value: c.typeLabel, target: 'JPG / PNG / GIF', msgKey: 'checks.etsy.type.warn', params: { v: c.typeLabel } });
+    }
+
+    if (c.fileSize != null && c.fileSize > MB) {
+      out.push({ id: 'filesize', status: 'info', value: formatBytes(c.fileSize), target: '≤ 1 MB uploads smoothly', msgKey: 'checks.etsy.filesize', params: { v: formatBytes(c.fileSize) } });
+    }
+
+    return out;
+  }
+
+  /* ---------------------------- Shopify --------------------------------- */
+  function shopifyChecks(c) {
+    var out = [];
+    var b = c.border, f = c.fill, t = c.transparency;
+
+    if (c.w > 5000 || c.h > 5000 || c.w * c.h > 25000000) {
+      out.push({ id: 'res', status: 'fail', value: c.w + '×' + c.h, target: '≤ 5,000×5,000 px / 25 MP', msgKey: 'checks.shopify.max', params: { w: c.w, h: c.h } });
+    } else if (c.shortest >= 2048) {
+      out.push({ id: 'res', status: 'pass', value: fmtInt(c.shortest) + ' px', target: '2,048 px square recommended', msgKey: 'checks.shopify.res.ok', params: { v: fmtInt(c.shortest) } });
+    } else {
+      out.push({ id: 'res', status: 'warn', value: fmtInt(c.shortest) + ' px', target: '2,048 px square recommended', msgKey: 'checks.shopify.res.low', params: { v: fmtInt(c.shortest) } });
+    }
+
+    if (c.w === c.h) {
+      out.push({ id: 'aspect', status: 'pass', value: c.w + '×' + c.h, target: 'square', msgKey: 'checks.shopify.aspect_sq', params: {} });
+    } else {
+      out.push({ id: 'aspect', status: 'info', value: c.w + '×' + c.h, target: 'square', msgKey: 'checks.shopify.aspect', params: {} });
+    }
+
+    if (c.fileSize != null) {
+      if (c.fileSize > 20 * MB) {
+        out.push({ id: 'filesize', status: 'fail', value: formatBytes(c.fileSize), target: '≤ 20 MB', msgKey: 'checks.shopify.filesize.limit', params: { v: formatBytes(c.fileSize) } });
+      } else {
+        out.push({ id: 'filesize', status: 'pass', value: formatBytes(c.fileSize), target: '≤ 20 MB', msgKey: 'checks.shopify.filesize.ok', params: { v: formatBytes(c.fileSize) } });
+      }
+    }
+
+    if (c.typeLabel && c.typeCat !== 'other') {
+      out.push({ id: 'type', status: 'pass', value: c.typeLabel, target: 'common formats', msgKey: 'checks.shopify.type', params: { v: c.typeLabel } });
+    }
+
+    if (t.transparentPct > 0.5) {
+      out.push({ id: 'transparent', status: 'info', value: pct(t.transparentPct) + ' transparent', target: 'fine on Shopify', msgKey: 'checks.shopify.transparent', params: { v: pct(t.transparentPct) } });
+    }
+    return out;
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  isFixable(pixels, options) — quick check before offering the fix
+   * ------------------------------------------------------------------ */
+  function isFixable(pixels, options) {
+    var report = analyze(pixels, { type: 'image/png' }, options || {});
+    if (report.error) return false;
+    return report.fixable; // set in analyze: >= 50% of the border ring is light (min channel >= 225) and a product exists
+  }
+
+  /* ------------------------------------------------------------------ *
+   *  fixToWhite(pixels, options) — pure-JS fix
+   *   options: { canvasSize=2000, fillPct=85, whitePoint=250, tolerance=6 }
+   *   1. flood-fill the light background connected to the border -> pure white
+   *   2. trim to the remaining product's bounding box
+   *   3. centre it on a square pure-white canvas scaled to fillPct
+   *   Returns { width, height, data (RGBA), info:{ bbox, whitenedPct, scaled, productW, productH } }
+   *   or { error: 'no_product' } / { error: 'too_small' }.
+   * ------------------------------------------------------------------ */
+  function fixToWhite(pixels, options) {
+    var o = { canvasSize: 2000, fillPct: 85, whitePoint: 250, tolerance: 6 };
+    if (options) for (var kk in options) if (options[kk] != null) o[kk] = options[kk];
+
+    var w = pixels.width | 0, h = pixels.height | 0, d = pixels.data;
+    var n = w * h;
+    if (w < 2 || h < 2 || !d || d.length < n * 4) return { error: 'too_small' };
+
+    var wp = Math.max(1, Math.min(255, o.whitePoint));
+    var tol = Math.max(0, o.tolerance);
+    var mask = new Uint8Array(n);        // 1 = background -> white
+    var queue = new Int32Array(n);
+    var qh = 0, qt = 0;
+
+    function isBgAt(idx) {
+      var p = idx * 4, a = d[p + 3];
+      if (a < 16) return true;
+      var r = d[p], g = d[p + 1], b = d[p + 2];
+      var mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+      var mx = r > g ? (r > b ? r : b) : (g > b ? g : b);
+      return mn >= wp && (mx - mn) <= tol + 10;
+    }
+    function push(idx) {
+      if (mask[idx]) return;
+      if (!isBgAt(idx)) return;
+      mask[idx] = 1;
+      queue[qt++] = idx;
+    }
+
+    // seed from the border
+    var x, y, idx;
+    for (x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+    for (y = 1; y < h - 1; y++) { push(y * w); push(y * w + w - 1); }
+
+    // BFS 4-connected
+    while (qh < qt) {
+      idx = queue[qh++];
+      var cx = idx % w, cy = (idx - cx) / w;
+      if (cx > 0) push(idx - 1);
+      if (cx < w - 1) push(idx + 1);
+      if (cy > 0) push(idx - w);
+      if (cy < h - 1) push(idx + w);
+    }
+
+    // product bbox = everything not in the mask (and not transparent)
+    var x0 = w, y0 = h, x1 = -1, y1 = -1, prod = 0;
+    for (y = 0, idx = 0; y < h; y++) {
+      for (x = 0; x < w; x++, idx++) {
+        if (mask[idx]) continue;
+        if (d[idx * 4 + 3] < 16) continue;
+        prod++;
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+    }
+    if (prod === 0 || x1 < 0) return { error: 'no_product' };
+
+    var S = Math.max(64, Math.round(o.canvasSize));
+    var fillPct = Math.max(10, Math.min(100, o.fillPct));
+    var bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    // +0.8 percentage points of headroom: bilinear edges and JPEG ringing trim ~0.3-0.5% when re-measured
+    var scale = ((fillPct + 0.8) / 100 * S) / Math.max(bw, bh);
+    var dw = Math.max(1, Math.round(bw * scale)), dh = Math.max(1, Math.round(bh * scale));
+    var ox = Math.floor((S - dw) / 2), oy = Math.floor((S - dh) / 2);
+
+    var out = new Uint8ClampedArray(S * S * 4);
+    for (var q = 0; q < S * S * 4; q += 4) { out[q] = 255; out[q + 1] = 255; out[q + 2] = 255; out[q + 3] = 255; }
+
+    function sampleWhite(sx, sy, acc) {
+      // sx, sy: fractional source coords inside [x0-0.5, x1+0.5] range; outside product -> white
+      var ix0 = Math.floor(sx), iy0 = Math.floor(sy);
+      var fx = sx - ix0, fy = sy - iy0;
+      var r = 0, g = 0, b = 0, wsum = 0;
+      for (var j = 0; j < 2; j++) {
+        var yy = iy0 + j;
+        if (yy < 0 || yy >= h) continue;
+        var wy = j === 0 ? (1 - fy) : fy;
+        for (var i2 = 0; i2 < 2; i2++) {
+          var xx = ix0 + i2;
+          if (xx < 0 || xx >= w) continue;
+          var wxy = wy * (i2 === 0 ? (1 - fx) : fx);
+          var id = yy * w + xx;
+          var p2 = id * 4;
+          var rr, gg, bb;
+          if (mask[id] || d[p2 + 3] < 16) { rr = 255; gg = 255; bb = 255; }
+          else { rr = d[p2]; gg = d[p2 + 1]; bb = d[p2 + 2]; }
+          r += rr * wxy; g += gg * wxy; b += bb * wxy; wsum += wxy;
+        }
+      }
+      if (wsum <= 0) { acc[0] = 255; acc[1] = 255; acc[2] = 255; }
+      else { acc[0] = r / wsum; acc[1] = g / wsum; acc[2] = b / wsum; }
+    }
+
+    var acc = [0, 0, 0];
+    var srcToDest = 1 / scale;
+    for (var dy = 0; dy < dh; dy++) {
+      var syC = y0 + (dy + 0.5) * srcToDest - 0.5;
+      var outRow = (oy + dy) * S + ox;
+      for (var dx = 0; dx < dw; dx++) {
+        var sxC = x0 + (dx + 0.5) * srcToDest - 0.5;
+        sampleWhite(sxC, syC, acc);
+        var op = (outRow + dx) * 4;
+        out[op] = acc[0]; out[op + 1] = acc[1]; out[op + 2] = acc[2]; out[op + 3] = 255;
+      }
+    }
+
+    var whitened = 0;
+    for (var mi = 0; mi < n; mi++) if (mask[mi]) whitened++;
+
+    return {
+      width: S, height: S, data: out,
+      info: {
+        bbox: { x0: x0, y0: y0, x1: x1, y1: y1, w: bw, h: bh },
+        whitenedPct: whitened / n * 100,
+        productW: dw, productH: dh,
+        scale: scale,
+        fillPct: fillPct,
+        canvasSize: S
+      }
+    };
+  }
+
+  return {
+    VERSION: VERSION,
+    PRESETS: PRESET_IDS,
+    MESSAGES: MESSAGES,
+    DEFAULTS: DEFAULTS,
+    msg: msg,
+    pct: pct,
+    fmtInt: fmtInt,
+    formatBytes: formatBytes,
+    shortType: shortType,
+    analyze: analyze,
+    isFixable: isFixable,
+    fixToWhite: fixToWhite
+  };
+});
+
+</script>
+<script>
+(function () {
+  'use strict';
+  var Core = window.MainShotCore;
+  function $(s, el) { return (el || document).querySelector(s); }
+  function $$(s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); }
+
+  var LS_LANG = 'mainshot.lang', LS_THEME = 'mainshot.theme';
+
+  var state = {
+    lang: 'en', theme: 'light', preset: 'amazon',
+    src: null, report: null, fixed: null, busy: false
+  };
+
+  function t(key, params) { return Core.msg(state.lang, key, params); }
+
+  /* ---------------- theme & language ---------------- */
+  function initTheme() {
+    var saved = null;
+    try { saved = localStorage.getItem(LS_THEME); } catch (e) {}
+    if (saved !== 'light' && saved !== 'dark') {
+      saved = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    setTheme(saved);
+  }
+  function setTheme(th) {
+    state.theme = th;
+    document.documentElement.setAttribute('data-theme', th);
+    $('#themeBtn').textContent = th === 'dark' ? '☀' : '☾';
+    try { localStorage.setItem(LS_THEME, th); } catch (e) {}
+  }
+  function initLang() {
+    var saved = null;
+    try { saved = localStorage.getItem(LS_LANG); } catch (e) {}
+    if (saved !== 'ko' && saved !== 'en') {
+      saved = (navigator.language || '').toLowerCase().indexOf('ko') === 0 ? 'ko' : 'en';
+    }
+    state.lang = saved;
+  }
+  function applyStaticI18n() {
+    document.documentElement.lang = state.lang;
+    document.title = state.lang === 'ko' ? 'MainShot — 대표 이미지 검사·보정 도구' : 'MainShot — Main image checker & fixer';
+    $$('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    $('#langBtn').textContent = state.lang === 'ko' ? 'English' : '한국어';
+    updatePresetUI();
+    if (state.src && state.report) renderReport();
+    renderFixResult();
+  }
+
+  /* ---------------- toast ---------------- */
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('#toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2300);
+  }
+
+  /* ---------------- presets ---------------- */
+  function updatePresetUI() {
+    $$('#presetSeg button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-preset') === state.preset);
+    });
+    $('#presetDesc').textContent = t('preset.' + state.preset) + ' — ' + t('preset.' + state.preset + '.desc');
+  }
+  function setPreset(p) {
+    if (state.preset === p) return;
+    state.preset = p;
+    state.fixed = null;
+    updatePresetUI();
+    if (state.src) analyzeNow();
+    renderFixResult();
+  }
+
+  /* ---------------- loading images ---------------- */
+  var MAX_PIXELS = 48000000;
+
+  function loadFile(file) {
+    if (!file) return;
+    var okType = file.type && file.type.indexOf('image/') === 0;
+    var okExt = /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name || '');
+    if (!okType && !okExt) { toast(t('ui.error.notImage')); return; }
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      setupSource(img, file.name || 'pasted-image.png', file.type || '', file.size || 0);
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); toast(t('ui.error.decode')); };
+    img.src = url;
+  }
+
+  function setupSource(img, name, type, size) {
+    var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (!w || !h) { toast(t('ui.error.decode')); return; }
+    var scale = 1;
+    if (w * h > MAX_PIXELS) scale = Math.sqrt(MAX_PIXELS / (w * h));
+    var pw = Math.max(1, Math.round(w * scale)), ph = Math.max(1, Math.round(h * scale));
+    var c = document.createElement('canvas');
+    c.width = pw; c.height = ph;
+    var x = c.getContext('2d', { willReadFrequently: true });
+    x.clearRect(0, 0, pw, ph);
+    x.drawImage(img, 0, 0, pw, ph);
+    var id = x.getImageData(0, 0, pw, ph);
+    state.src = {
+      name: name, type: type, size: size, origW: w, origH: h,
+      width: pw, height: ph,
+      pixels: { width: pw, height: ph, data: id.data },
+      canvas: c
+    };
+    state.fixed = null;
+    // smart white-point default from the measured backdrop
+    var rep0 = Core.analyze(state.src.pixels, { name: name, type: type, size: size }, { preset: state.preset });
+    if (rep0 && rep0.border && rep0.border.modalBg) {
+      var m = Math.min(rep0.border.modalBg[0], rep0.border.modalBg[1], rep0.border.modalBg[2]);
+      var wp = Math.max(226, Math.min(254, Math.round(m) - 2));
+      if (rep0.border.exactWhitePct >= 99) wp = 252;
+      $('#wpRange').value = wp;
+      $('#wpVal').textContent = wp;
+    } else {
+      $('#wpRange').value = 250;
+      $('#wpVal').textContent = 250;
+    }
+    analyzeNow();
+  }
+
+  function makeSample() {
+    var S = 1200;
+    var c = document.createElement('canvas'); c.width = S; c.height = S;
+    var x = c.getContext('2d');
+    // off-white studio backdrop
+    var g = x.createLinearGradient(0, 0, 0, S);
+    g.addColorStop(0, '#f8f8f8'); g.addColorStop(1, '#f1f1f1');
+    x.fillStyle = g; x.fillRect(0, 0, S, S);
+    // product: a minimal cobalt jar with a label, soft shadow
+    var bw = 620, bh = 430, bx = (S - bw) / 2, by = (S - bh) / 2 + 10;
+    x.save();
+    x.shadowColor = 'rgba(20,30,50,0.30)'; x.shadowBlur = 34; x.shadowOffsetY = 20;
+    var pg = x.createLinearGradient(bx, by, bx + bw, by + bh);
+    pg.addColorStop(0, '#2f5d8c'); pg.addColorStop(1, '#1c3a5f');
+    x.fillStyle = pg;
+    roundRect(x, bx, by, bw, bh, 44); x.fill();
+    x.restore();
+    // lid
+    x.fillStyle = '#12263f';
+    roundRect(x, bx + 70, by - 46, bw - 140, 84, 30); x.fill();
+    x.fillStyle = 'rgba(255,255,255,0.14)';
+    roundRect(x, bx + 92, by - 34, bw - 220, 16, 8); x.fill();
+    // label
+    x.fillStyle = '#f7f1e3';
+    roundRect(x, bx + 130, by + 92, bw - 260, 250, 22); x.fill();
+    x.fillStyle = '#22405f';
+    roundRect(x, bx + 170, by + 132, 210, 24, 12); x.fill();
+    x.fillStyle = '#8c9db3';
+    roundRect(x, bx + 170, by + 176, 260, 14, 7); x.fill();
+    roundRect(x, bx + 170, by + 206, 190, 14, 7); x.fill();
+    x.beginPath(); x.arc(bx + bw - 190, by + 252, 34, 0, Math.PI * 2); x.fillStyle = '#2f5d8c'; x.fill();
+    // subtle highlight
+    x.fillStyle = 'rgba(255,255,255,0.10)';
+    roundRect(x, bx + 36, by + 40, 34, bh - 150, 17); x.fill();
+
+    function roundRect(ctx, rx, ry, rw, rh, r) {
+      ctx.beginPath();
+      ctx.moveTo(rx + r, ry);
+      ctx.arcTo(rx + rw, ry, rx + rw, ry + rh, r);
+      ctx.arcTo(rx + rw, ry + rh, rx, ry + rh, r);
+      ctx.arcTo(rx, ry + rh, rx, ry, r);
+      ctx.arcTo(rx, ry, rx + rw, ry, r);
+      ctx.closePath();
+    }
+
+    c.toBlob(function (blob) {
+      if (!blob) { toast(t('ui.error.decode')); return; }
+      var url = URL.createObjectURL(blob);
+      var img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        setupSource(img, 'sample-product.jpg', 'image/jpeg', blob.size);
+      };
+      img.src = url;
+    }, 'image/jpeg', 0.9);
+  }
+
+  /* ---------------- analysis ---------------- */
+  function analyzeNow() {
+    var s = state.src;
+    if (!s) return;
+    state.report = Core.analyze(s.pixels, { name: s.name, type: s.type, size: s.size }, { preset: state.preset });
+    $('#drop').classList.add('hidden');
+    $('#workspace').classList.remove('hidden');
+    renderAll();
+  }
+
+  function checkTitle(id) {
+    var k = 'checks.' + id + '.title';
+    return (Core.MESSAGES[state.lang] && Core.MESSAGES[state.lang][k]) ? t(k) : id;
+  }
+
+  function renderAll() {
+    renderHeader();
+    drawPreview();
+    renderReport();
+    renderFixCard();
+  }
+
+  function renderHeader() {
+    var v = viewed();
+    if (!v) return;
+    $('#fileName').textContent = v.name + (state.fixed ? ' ' + t('ui.fixedTag') : '');
+    $('#fileMeta').textContent = v.width + '×' + v.height + ' px · ' + Core.shortType(v.type) + ' · ' + Core.formatBytes(v.size);
+  }
+
+  // what the main preview + verdict show: the fixed version once a fix has run, otherwise the original
+  function viewed() {
+    if (state.fixed) {
+      return {
+        rep: state.fixed.report, canvas: state.fixed.canvas,
+        width: state.fixed.width, height: state.fixed.height,
+        name: state.fixed.filename, type: state.fixed.mime, size: state.fixed.size
+      };
+    }
+    if (!state.src || !state.report) return null;
+    return {
+      rep: state.report, canvas: state.src.canvas,
+      width: state.src.width, height: state.src.height,
+      name: state.src.name, type: state.src.type, size: state.src.size
+    };
+  }
+
+  function drawPreview() {
+    var v = viewed();
+    if (!v) return;
+    var rep = v.rep;
+    var cv = $('#previewCanvas');
+    var scale = Math.min(1, 900 / Math.max(v.width, v.height));
+    var cw = Math.max(1, Math.round(v.width * scale)), ch = Math.max(1, Math.round(v.height * scale));
+    if (cv.width !== cw) cv.width = cw;
+    if (cv.height !== ch) cv.height = ch;
+    var x = cv.getContext('2d');
+    x.clearRect(0, 0, cw, ch);
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+    x.drawImage(v.canvas, 0, 0, cw, ch);
+    if ($('#overlayChk').checked && rep && !rep.error) {
+      var sx = cw / v.width, sy = ch / v.height;
+      var ringSrc = Math.max(2, Math.round(Math.min(v.width, v.height) * 0.01));
+      var rw = Math.max(2, ringSrc * sx), rh = Math.max(2, ringSrc * sy);
+      x.save();
+      x.fillStyle = 'rgba(236,72,153,0.18)';
+      x.fillRect(0, 0, cw, rh); x.fillRect(0, ch - rh, cw, rh);
+      x.fillRect(0, 0, rw, ch); x.fillRect(cw - rw, 0, rw, ch);
+      if (rep.fill.productPixels > 0) {
+        var b = rep.fill.bbox;
+        x.strokeStyle = 'rgba(37,99,235,0.95)';
+        x.lineWidth = Math.max(1.5, Math.min(cw, ch) / 320);
+        x.setLineDash([9, 6]);
+        x.strokeRect(b.x0 * sx, b.y0 * sy, b.w * sx, b.h * sy);
+        x.setLineDash([]);
+      }
+      x.restore();
+    }
+  }
+
+  function iconFor(status) { return status === 'pass' ? '✓' : status === 'warn' ? '!' : status === 'fail' ? '✕' : 'i'; }
+
+  function renderReport() {
+    var v = viewed();
+    if (!v) return;
+    var rep = v.rep;
+    if (rep.error) { toast(t(rep.error === 'too_small' ? 'fix.error.small' : 'ui.error.decode')); return; }
+    var pill = $('#statusPill');
+    pill.className = 'pill ' + rep.status;
+    pill.textContent = rep.status.toUpperCase();
+    $('#statusTitle').textContent = t('status.' + rep.status);
+    var n = rep.status === 'fail' ? rep.counts.fail : rep.counts.warn;
+    $('#statusSub').textContent = t('status.' + rep.status + '.sub', { n: n });
+    $('#statusLine').textContent = t('ui.status.line', { p: rep.counts.pass, w: rep.counts.warn, f: rep.counts.fail, i: rep.counts.info });
+
+    var ul = $('#checks');
+    ul.innerHTML = '';
+    rep.checks.forEach(function (c) {
+      var li = document.createElement('li');
+      li.className = 'chk ' + c.status;
+      var ic = document.createElement('span'); ic.className = 'ic'; ic.textContent = iconFor(c.status);
+      var body = document.createElement('div'); body.className = 'chk-body';
+      var top = document.createElement('div'); top.className = 'chk-top';
+      var b = document.createElement('b'); b.textContent = checkTitle(c.id);
+      var val = document.createElement('span'); val.className = 'val'; val.textContent = c.value;
+      var tgt = document.createElement('span'); tgt.className = 'tgt'; tgt.textContent = '→ ' + c.target;
+      top.appendChild(b); top.appendChild(val); top.appendChild(tgt);
+      var msg = document.createElement('div'); msg.className = 'chk-msg'; msg.textContent = t(c.msgKey, c.params);
+      body.appendChild(top); body.appendChild(msg);
+      li.appendChild(ic); li.appendChild(body);
+      ul.appendChild(li);
+    });
+    // keep existing after-fix panel labels current
+    renderFixResult();
+  }
+
+  function renderFixCard() {
+    var rep = state.report;
+    if (!rep || rep.error) return;
+    var blocked = $('#fixBlocked'), controls = $('#fixControls');
+    if (!rep.fixable) {
+      blocked.classList.remove('hidden');
+      controls.classList.add('hidden');
+      $('#fixResult').classList.add('hidden');
+    } else {
+      blocked.classList.add('hidden');
+      controls.classList.remove('hidden');
+      renderFixResult();
+    }
+  }
+
+  /* ---------------- fixing ---------------- */
+  function resetFixBtn() {
+    state.busy = false;
+    var btn = $('#fixBtn');
+    btn.disabled = false;
+    btn.textContent = t('fix.run');
+  }
+
+  function runFix() {
+    if (!state.src || !state.report || state.busy || !state.report.fixable) return;
+    state.busy = true;
+    var btn = $('#fixBtn');
+    btn.disabled = true;
+    btn.textContent = t('fix.working');
+    setTimeout(function () {
+      try {
+        var canvasSize = parseInt($('#sizeSel').value, 10);
+        var fillPct = parseFloat($('#fillRange').value);
+        var whitePoint = parseInt($('#wpRange').value, 10);
+        var fmt = $('#formatSel').value;
+        var fixed = Core.fixToWhite(state.src.pixels, { canvasSize: canvasSize, fillPct: fillPct, whitePoint: whitePoint });
+        if (fixed.error) {
+          toast(t(fixed.error === 'no_product' ? 'fix.error.none' : 'fix.error.small'));
+          resetFixBtn();
+          return;
+        }
+        var out = document.createElement('canvas');
+        out.width = fixed.width; out.height = fixed.height;
+        var octx = out.getContext('2d');
+        var imgData = octx.createImageData(fixed.width, fixed.height);
+        imgData.data.set(fixed.data);
+        octx.putImageData(imgData, 0, 0);
+        var mime = fmt === 'png' ? 'image/png' : 'image/jpeg';
+        var quality = fmt === 'png' ? undefined : 0.95;
+        out.toBlob(function (blob) {
+          if (!blob) { toast(t('ui.error.decode')); resetFixBtn(); return; }
+          var url = URL.createObjectURL(blob);
+          var im = new Image();
+          im.onload = function () {
+            var chk = document.createElement('canvas');
+            chk.width = fixed.width; chk.height = fixed.height;
+            var cctx = chk.getContext('2d', { willReadFrequently: true });
+            cctx.clearRect(0, 0, chk.width, chk.height);
+            cctx.drawImage(im, 0, 0);
+            var idata = cctx.getImageData(0, 0, chk.width, chk.height);
+            var base = (state.src.name || 'image').replace(/\.[^.]+$/, '');
+            var ext = fmt === 'png' ? 'png' : 'jpg';
+            var fname = base + '-mainshot-' + fixed.width + '.' + ext;
+            var afterRep = Core.analyze(
+              { width: fixed.width, height: fixed.height, data: idata.data },
+              { name: fname, type: mime, size: blob.size },
+              { preset: state.preset }
+            );
+            if (state.fixed && state.fixed.blobUrl) URL.revokeObjectURL(state.fixed.blobUrl);
+            state.fixed = {
+              blobUrl: url, blob: blob, width: fixed.width, height: fixed.height,
+              filename: fname, report: afterRep, info: fixed.info, canvas: out,
+              mime: mime, size: blob.size
+            };
+            resetFixBtn();
+            renderAll();   // main preview + verdict now show the fixed version
+            renderFixResult();
+          };
+          im.onerror = function () { URL.revokeObjectURL(url); toast(t('ui.error.decode')); resetFixBtn(); };
+          im.src = url;
+        }, mime, quality);
+      } catch (err) {
+        if (window.console && console.error) console.error(err);
+        toast(t('ui.error.decode'));
+        resetFixBtn();
+      }
+    }, 30);
+  }
+
+  function renderFixResult() {
+    var box = $('#fixResult');
+    if (!box) return;
+    var fx = state.fixed, rep = state.report;
+    if (!fx || !rep) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+    box.classList.remove('hidden');
+    var before = state.report, after = fx.report;
+    box.innerHTML = '';
+
+    var head = document.createElement('div'); head.className = 'verdict-head';
+    var pill = document.createElement('span'); pill.className = 'pill ' + after.status; pill.textContent = after.status.toUpperCase();
+    var hwrap = document.createElement('div');
+    var htitle = document.createElement('div'); htitle.className = 'status-title'; htitle.textContent = t('fix.result.title');
+    var hsub = document.createElement('div'); hsub.className = 'sub';
+    hsub.textContent = t('fix.result.desc', {
+      bg: Core.pct(after.border.exactWhitePct), fill: Core.pct(after.fill.longestPct),
+      w: fx.width, h: fx.height, size: Core.formatBytes(fx.size)
+    });
+    hwrap.appendChild(htitle); hwrap.appendChild(hsub);
+    head.appendChild(pill); head.appendChild(hwrap);
+    box.appendChild(head);
+
+    // diff table
+    var table = document.createElement('table'); table.className = 'diff-table';
+    var thead = document.createElement('thead');
+    thead.innerHTML = '<tr><th>' + t('ui.what.changed') + '</th><th>' + t('fix.before') + '</th><th></th><th>' + t('fix.after') + '</th></tr>';
+    table.appendChild(thead);
+    var tbody = document.createElement('tbody');
+    function row(label, beforeTxt, afterTxt, afterClass) {
+      var tr = document.createElement('tr');
+      var td1 = document.createElement('td'); td1.textContent = label;
+      var td2 = document.createElement('td'); td2.textContent = beforeTxt;
+      var td3 = document.createElement('td'); td3.className = 'arrow'; td3.textContent = '→';
+      var td4 = document.createElement('td'); td4.textContent = afterTxt; if (afterClass) td4.className = afterClass;
+      tr.appendChild(td1); tr.appendChild(td2); tr.appendChild(td3); tr.appendChild(td4);
+      tbody.appendChild(tr);
+    }
+    row(t('ui.beforeAfter.bg'), Core.pct(before.border.exactWhitePct), Core.pct(after.border.exactWhitePct));
+    row(t('ui.beforeAfter.fill'), Core.pct(before.fill.longestPct), Core.pct(after.fill.longestPct));
+    row(t('ui.beforeAfter.size'), before.width + '×' + before.height, fx.width + '×' + fx.height);
+    row(t('ui.beforeAfter.type'), Core.shortType(before.meta.type), Core.shortType(fx.mime));
+    table.appendChild(tbody);
+    box.appendChild(table);
+
+    // after preview
+    var wrap = document.createElement('div'); wrap.className = 'after-wrap';
+    var cv = document.createElement('canvas');
+    var sc = Math.min(1, 520 / Math.max(fx.width, fx.height));
+    cv.width = Math.round(fx.width * sc); cv.height = Math.round(fx.height * sc);
+    cv.getContext('2d').drawImage(fx.canvas, 0, 0, cv.width, cv.height);
+    wrap.appendChild(cv);
+    box.appendChild(wrap);
+
+    // actions
+    var actions = document.createElement('div'); actions.className = 'fix-actions';
+    var dl = document.createElement('a');
+    dl.className = 'btn primary';
+    dl.href = fx.blobUrl;
+    dl.download = fx.filename;
+    dl.textContent = t('fix.download') + ' · ' + Core.formatBytes(fx.size) + ' · ' + fx.width + '×' + fx.height;
+    actions.appendChild(dl);
+    box.appendChild(actions);
+  }
+
+  /* ---------------- report text ---------------- */
+  function reportText() {
+    var v = viewed();
+    if (!v) return '';
+    var rep = v.rep;
+    var lines = [];
+    lines.push(t('ui.report.title') + ' — ' + v.name + (state.fixed ? ' ' + t('ui.fixedTag') : ''));
+    lines.push(t('ui.report.preset') + ': ' + t('preset.' + state.preset));
+    lines.push(t('ui.report.status') + ': ' + rep.status.toUpperCase() + ' — ' + t('status.' + rep.status));
+    lines.push(t('ui.report.dims') + ': ' + v.width + '×' + v.height + ' px · ' + Core.shortType(v.type) + ' · ' + Core.formatBytes(v.size));
+    lines.push('');
+    rep.checks.forEach(function (c) {
+      lines.push('[' + c.status.toUpperCase() + '] ' + checkTitle(c.id) + ' — ' + c.value + ' (→ ' + c.target + ')');
+      lines.push('    ' + t(c.msgKey, c.params));
+    });
+    if (state.fixed) {
+      lines.push('');
+      lines.push(t('fix.before') + ': ' + state.src.name + ' · ' + state.src.width + '×' + state.src.height + ' px · ' + state.report.status.toUpperCase());
+    }
+    lines.push('');
+    lines.push('— MainShot v' + Core.VERSION + ' · processed on-device');
+    return lines.join('\n');
+  }
+
+  function copyReport() {
+    var text = reportText();
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      toast(t('ui.copied'));
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(t('ui.copied')); }, fallback);
+    } else fallback();
+  }
+
+  function resetAll() {
+    if (state.fixed && state.fixed.blobUrl) URL.revokeObjectURL(state.fixed.blobUrl);
+    state.src = null; state.report = null; state.fixed = null;
+    $('#workspace').classList.add('hidden');
+    $('#drop').classList.remove('hidden');
+    $('#fileInput').value = '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  /* ---------------- events ---------------- */
+  function wire() {
+    $('#langBtn').addEventListener('click', function () {
+      state.lang = state.lang === 'ko' ? 'en' : 'ko';
+      try { localStorage.setItem(LS_LANG, state.lang); } catch (e) {}
+      applyStaticI18n();
+      if (state.report) renderAll();
+    });
+    $('#themeBtn').addEventListener('click', function () { setTheme(state.theme === 'dark' ? 'light' : 'dark'); });
+
+    $$('#presetSeg button').forEach(function (b) {
+      b.addEventListener('click', function () { setPreset(b.getAttribute('data-preset')); });
+    });
+
+    var drop = $('#drop'), input = $('#fileInput');
+    $('#chooseBtn').addEventListener('click', function (e) { e.stopPropagation(); input.click(); });
+    $('#changeBtn').addEventListener('click', function () { input.click(); });
+    $('#sampleBtn').addEventListener('click', function (e) { e.stopPropagation(); makeSample(); });
+    drop.addEventListener('click', function () { input.click(); });
+    drop.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+    input.addEventListener('change', function () { if (input.files && input.files[0]) loadFile(input.files[0]); });
+
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      window.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('drag'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      window.addEventListener(ev, function (e) { e.preventDefault(); if (ev === 'drop' || e.target === drop) drop.classList.remove('drag'); });
+    });
+    window.addEventListener('drop', function (e) {
+      e.preventDefault();
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length) loadFile(files[0]);
+    });
+    window.addEventListener('paste', function (e) {
+      var items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].type && items[i].type.indexOf('image/') === 0) {
+          var f = items[i].getAsFile();
+          if (f) { e.preventDefault(); loadFile(f); return; }
+        }
+      }
+    });
+
+    $('#overlayChk').addEventListener('change', drawPreview);
+    $('#copyBtn').addEventListener('click', copyReport);
+    $('#resetBtn').addEventListener('click', resetAll);
+    $('#fixBtn').addEventListener('click', runFix);
+    $('#wpRange').addEventListener('input', function () { $('#wpVal').textContent = $('#wpRange').value; });
+    $('#fillRange').addEventListener('input', function () { $('#fillVal').textContent = $('#fillRange').value + '%'; });
+  }
+
+  initTheme();
+  initLang();
+  wire();
+  applyStaticI18n();
+  $('#fillVal').textContent = $('#fillRange').value + '%';
+  $('#wpVal').textContent = $('#wpRange').value;
+})();
+</script>
+</body>
+</html>
