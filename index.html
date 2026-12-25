@@ -159,6 +159,11 @@ html[data-theme="dark"] .chk{background:#0d1628}
 /* footer */
 footer{margin-top:34px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px;display:flex;flex-direction:column;gap:6px}
 footer .foot-brand{font-weight:700;color:var(--ink)}
+.foot-links{display:flex;justify-content:flex-start;gap:14px;flex-wrap:wrap;margin-top:2px}
+.foot-links a{color:var(--muted);font-weight:600;text-decoration:none}
+.foot-links a:hover{color:var(--accent);text-decoration:underline}
+.support-line{margin:12px 0 0;font-size:13px;color:var(--muted)}
+.support-line a{font-weight:600}
 
 /* toast */
 .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:13.5px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;z-index:50;max-width:90vw;text-align:center}
@@ -293,6 +298,7 @@ footer .foot-brand{font-weight:700;color:var(--ink)}
           </div>
         </div>
         <div id="fixResult" class="fix-result hidden"></div>
+        <p class="support-line"><span data-i18n="ui.support.q">Found MainShot useful?</span> <a href="https://ko-fi.com/jaehwanart" target="_blank" rel="noopener" data-i18n="ui.support.kofi">☕ Buy me a coffee</a> · <a href="https://chromewebstore.google.com/detail/agnjhdpnldjjbakmeckbgjknalaaledo" target="_blank" rel="noopener">ClipCheck for Chrome</a></p>
       </div>
     </div>
   </section>
@@ -300,6 +306,12 @@ footer .foot-brand{font-weight:700;color:var(--ink)}
   <footer>
     <div class="foot-brand">MainShot v1.0 · <span data-i18n="ui.footer.privacy">Your images are processed in this browser tab. Nothing is uploaded, stored or tracked.</span></div>
     <div data-i18n="ui.footer.disclaimer">MainShot is an independent tool, not affiliated with Amazon, Etsy or Shopify. Marketplace rules change — the final decision is the marketplace’s. Rules checked December 2026.</div>
+    <div class="foot-links">
+      <a href="https://jasjjang-boop.github.io/quicktools/" data-i18n="ui.footer.alltools">More free tools — QuickTools</a>
+      <a href="https://ko-fi.com/jaehwanart" target="_blank" rel="noopener" data-i18n="ui.footer.kofi">☕ Support on Ko-fi</a>
+      <a href="https://chromewebstore.google.com/detail/agnjhdpnldjjbakmeckbgjknalaaledo" target="_blank" rel="noopener">ClipCheck for Chrome</a>
+      <a href="https://jasspark4.gumroad.com" target="_blank" rel="noopener" data-i18n="ui.footer.shop">Digital art prints</a>
+    </div>
   </footer>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -473,6 +485,11 @@ footer .foot-brand{font-weight:700;color:var(--ink)}
       'ui.lang': 'Language',
       'ui.footer.disclaimer': 'MainShot is an independent tool, not affiliated with Amazon, Etsy or Shopify. Marketplace rules change — the final decision is the marketplace’s. Rules checked December 2026.',
       'ui.footer.privacy': 'Your images are processed in this browser tab. Nothing is uploaded, stored or tracked.',
+      'ui.footer.alltools': 'More free tools — QuickTools',
+      'ui.footer.kofi': '☕ Support on Ko-fi',
+      'ui.footer.shop': 'Digital art prints',
+      'ui.support.q': 'Found MainShot useful?',
+      'ui.support.kofi': '☕ Buy me a coffee',
       'ui.report.title': 'MainShot report',
       'ui.report.file': 'File',
       'ui.report.preset': 'Preset',
@@ -612,6 +629,11 @@ footer .foot-brand{font-weight:700;color:var(--ink)}
       'ui.lang': '언어',
       'ui.footer.disclaimer': 'MainShot은 독립 도구이며 아마존·엣시·쇼피파이와 관련이 없습니다. 마켓 규칙은 바뀔 수 있고 최종 판단은 마켓이 합니다. 규칙 확인: 2026년 12월.',
       'ui.footer.privacy': '이미지는 이 브라우저 탭 안에서만 처리됩니다. 업로드·저장·추적 없음.',
+      'ui.footer.alltools': '다른 무료 도구 — QuickTools',
+      'ui.footer.kofi': '☕ Ko-fi로 후원하기',
+      'ui.footer.shop': '디지털 아트 프린트',
+      'ui.support.q': 'MainShot이 도움이 되었나요?',
+      'ui.support.kofi': '☕ 커피 한 잔 사주기',
       'ui.report.title': 'MainShot 리포트',
       'ui.report.file': '파일',
       'ui.report.preset': '기준',
